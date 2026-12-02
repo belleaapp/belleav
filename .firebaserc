@@ -1,12 +1,12 @@
 {
   "projects": {
-    "default": "VOTRE-ID-DE-PROJET"
+    "default": "soumistore-86e14"
   },
   "targets": {
-    "VOTRE-ID-DE-PROJET": {
+    "soumistore-86e14": {
       "hosting": {
-        "boutique": ["VOTRE-ID-DE-PROJET"],
-        "admin": ["VOTRE-ID-DE-PROJET-admin"]
+        "boutique": ["soumistore-86e14"],
+        "admin": ["soumistore-86e14-admin"]
       }
     }
   }

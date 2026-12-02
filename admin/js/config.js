@@ -2,7 +2,14 @@
 // Collez ici la MÊME configuration Firebase que dans boutique/js/config.js.
 // Tant que firebaseConfig vaut null : MODE DÉMO (données dans ce navigateur,
 // identifiants : admin@belleav.dz / admin123).
-export const firebaseConfig = null;
+export const firebaseConfig = {
+  apiKey: "AIzaSyB0m0B7hXeXwcVofAkzqIMk52X9T9eHF1U",
+  authDomain: "soumistore-86e14.firebaseapp.com",
+  projectId: "soumistore-86e14",
+  storageBucket: "soumistore-86e14.firebasestorage.app",
+  messagingSenderId: "481578859376",
+  appId: "1:481578859376:web:dd8bfbb8d30a2088c1adb5",
+};
 /* Exemple :
 export const firebaseConfig = {
   apiKey: "AIza....",

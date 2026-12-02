@@ -3,7 +3,14 @@
 // 2) Collez l'objet ci-dessous (le même que dans admin/js/config.js).
 // Tant que firebaseConfig vaut null, la boutique tourne en MODE DÉMO :
 //    catalogue local (data/catalog.json) + commandes stockées dans le navigateur.
-export const firebaseConfig = null;
+export const firebaseConfig = {
+  apiKey: "AIzaSyB0m0B7hXeXwcVofAkzqIMk52X9T9eHF1U",
+  authDomain: "soumistore-86e14.firebaseapp.com",
+  projectId: "soumistore-86e14",
+  storageBucket: "soumistore-86e14.firebasestorage.app",
+  messagingSenderId: "481578859376",
+  appId: "1:481578859376:web:dd8bfbb8d30a2088c1adb5",
+};
 /* Exemple :
 export const firebaseConfig = {
   apiKey: "AIza....",
