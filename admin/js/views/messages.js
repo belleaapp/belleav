@@ -16,7 +16,7 @@ export function render(root) {
         <div class="inbox-list">${list.map((m) => `<button class="msg ${m.read ? '' : 'unread'} ${m.id === openId ? 'on' : ''}" data-open="${m.id}"><b>${esc(m.name)}</b><span>${esc(m.subject || '')}</span><small>${esc((m.message || '').slice(0, 80))}</small><em>${timeAgo(m.createdAt)}</em></button>`).join('') || `<div class="empty sm">${I.mail}<p>Aucun message.</p></div>`}</div>
         <div class="inbox-read">${cur ? `<div class="msg-head"><div><h3>${esc(cur.name)}</h3><small class="muted">${esc(cur.phone)} · ${fmtDate(cur.createdAt)}</small></div><span class="chip-st c-grey">${esc(cur.subject || '')}</span></div>
           <div class="msg-body">${esc(cur.message).replace(/\n/g, '<br>')}</div>
-          <div class="row-btns wrap"><a class="btn wa" target="_blank" rel="noopener" href="https://wa.me/${phoneIntl(cur.phone)}?text=${encodeURIComponent(`Bonjour ${cur.name}, merci pour votre message à BelleaV. `)}">${I.whatsapp} Répondre sur WhatsApp</a><a class="btn ghost" href="tel:${esc(cur.phone)}">${I.phone} Appeler</a>
+          <div class="row-btns wrap"><a class="btn wa" target="_blank" rel="noopener" href="https://wa.me/${phoneIntl(cur.phone)}?text=${encodeURIComponent(`Bonjour ${cur.name}, merci pour votre message à Soumi-Store. `)}">${I.whatsapp} Répondre sur WhatsApp</a><a class="btn ghost" href="tel:${esc(cur.phone)}">${I.phone} Appeler</a>
           <button class="btn ghost" data-unread="${cur.id}">Marquer non lu</button><button class="btn ghost danger-t" data-del="${cur.id}">${I.trash} Supprimer</button></div>` : `<div class="empty">${I.mail}<p>Sélectionnez un message</p></div>`}</div>
       </div>`;
   };

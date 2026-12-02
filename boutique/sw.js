@@ -1,5 +1,5 @@
-// Service worker BelleaV : application installable + fonctionnement hors-ligne de base
-const V = 'belleav-v1';
+// Service worker Soumi-Store : application installable + fonctionnement hors-ligne de base
+const V = 'soumistore-v2';
 const SHELL = ['./', 'index.html', 'css/style.css', 'js/app.js', 'js/ui.js', 'js/views.js', 'js/components.js', 'js/catalog.js', 'js/store.js', 'js/utils.js', 'js/icons.js', 'js/wilayas.js', 'js/config.js', 'js/orders.js', 'manifest.webmanifest', 'icons/icon.svg', 'icons/icon-192.png'];
 
 self.addEventListener('install', (e) => {

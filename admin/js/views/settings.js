@@ -20,7 +20,7 @@ export function render(root) {
 
   const body = (s) => {
     if (tab === 'store') return `<div class="g2">
-      <label class="f"><span>Nom de la boutique</span><input name="storeName" value="${esc(s.storeName || 'BelleaV')}"></label>
+      <label class="f"><span>Nom de la boutique</span><input name="storeName" value="${esc(s.storeName || 'Soumi-Store')}"></label>
       <label class="f"><span>Slogan</span><input name="tagline" value="${esc(s.tagline || '')}"></label>
       <label class="f"><span>Téléphone</span><input name="phone" value="${esc(s.phone || '')}"></label>
       <label class="f"><span>WhatsApp (numéro)</span><input name="whatsapp" value="${esc(s.whatsapp || '')}" placeholder="0550000000"></label>
@@ -101,7 +101,7 @@ export function render(root) {
     });
     f.querySelector('#backup')?.addEventListener('click', async () => {
       const data = { exportedAt: new Date().toISOString(), products: S.products, categories: S.categories, promos: S.promos, settings: S.settings, orders: S.orders, messages: S.messages };
-      download(`belleav-sauvegarde-${new Date().toISOString().slice(0, 10)}.json`, JSON.stringify(data, null, 1));
+      download(`soumistore-sauvegarde-${new Date().toISOString().slice(0, 10)}.json`, JSON.stringify(data, null, 1));
     });
     f.querySelector('#restore')?.addEventListener('change', async (e) => {
       const file = e.target.files[0]; if (!file) return;

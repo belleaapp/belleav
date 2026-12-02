@@ -81,8 +81,8 @@ export const authApi = {
   },
   async login(email, pw) {
     if (isDemo) {
-      if (email.trim().toLowerCase() !== 'admin@belleav.dz' || pw !== 'admin123') throw new Error('auth/invalid-credential');
-      const u = { uid: 'demo-admin', email: 'admin@belleav.dz' };
+      if (email.trim().toLowerCase() !== 'admin@soumi-store.dz' || pw !== 'admin123') throw new Error('auth/invalid-credential');
+      const u = { uid: 'demo-admin', email: 'admin@soumi-store.dz' };
       sessionStorage.setItem('bv_admin_session', JSON.stringify(u));
       listeners.forEach((cb) => cb(u));
       return;
@@ -100,7 +100,8 @@ export const authApi = {
   },
   async isAdmin(uid) {
     if (isDemo) return true;
-    try { return (await FS.getDoc(FS.doc(fdb, 'admins', uid))).exists(); } catch { return false; }
+    try { return (await FS.getDoc(FS.doc(fdb, 'admins', uid))).exists(); }
+    catch (e) { if (String(e.code).includes('permission')) throw e; return false; }
   },
 };
 

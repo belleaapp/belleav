@@ -1,10 +1,10 @@
-# BelleaV — Plateforme de vente de vêtements modestes
+# Soumi-Store — Plateforme de vente de vêtements modestes
 
 Plateforme complète pour vendre des **hijabs, abayas, khimars, robes et ensembles pour femmes**, avec un **petit espace Fillettes** (2–12 ans).
 
 | Dossier | Rôle |
 |---|---|
-| `boutique/` | Site client, installable comme application (PWA « BelleaV ») |
+| `boutique/` | Site client, installable comme application (PWA « Soumi-Store ») |
 | `admin/` | Panneau de gestion de la base Firebase (site séparé) |
 | `firestore.rules`, `storage.rules` | Règles de sécurité Firebase |
 | `firebase.json`, `.firebaserc` | Hébergement des 2 sites sur Firebase Hosting |
@@ -23,7 +23,7 @@ python3 -m http.server 8080
 ```
 
 - Boutique : http://localhost:8080/boutique/
-- Admin : http://localhost:8080/admin/ — identifiants démo : `admin@belleav.dz` / `admin123`
+- Admin : http://localhost:8080/admin/ — identifiants démo : `admin@soumi-store.dz` / `admin123`
 
 En mode démo, tout est stocké dans le navigateur. Les deux sites partagent les mêmes données (même origine) : une commande passée sur la boutique **apparaît en temps réel** dans l'admin, et un produit publié depuis l'admin apparaît sur la boutique.
 
@@ -126,7 +126,7 @@ En mode démo, tout est stocké dans le navigateur. Les deux sites partagent les
 
 La boutique est déjà une PWA installable (bouton « Installer l'application » dans le menu, ou « Ajouter à l'écran d'accueil »). Pour publier un **APK / AAB sur le Play Store** une fois le site en ligne :
 
-- **Le plus simple** : https://www.pwabuilder.com → saisissez l'adresse de la boutique → *Package for stores* → Android. Vous obtenez un APK signé (Trusted Web Activity) nommé « BelleaV ».
+- **Le plus simple** : https://www.pwabuilder.com → saisissez l'adresse de la boutique → *Package for stores* → Android. Vous obtenez un APK signé (Trusted Web Activity) nommé « Soumi-Store ».
 - Alternative : Capacitor (`@capacitor/android`), si vous voulez des fonctions natives (notifications push…).
 
 ---

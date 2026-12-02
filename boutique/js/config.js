@@ -1,4 +1,4 @@
-// ⚙️ Configuration de la boutique BelleaV
+// ⚙️ Configuration de la boutique Soumi-Store
 // 1) Console Firebase > Paramètres du projet > Vos applications > Application Web > "Config"
 // 2) Collez l'objet ci-dessous (le même que dans admin/js/config.js).
 // Tant que firebaseConfig vaut null, la boutique tourne en MODE DÉMO :

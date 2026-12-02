@@ -1,7 +1,7 @@
-// ⚙️ Configuration du panneau d'administration BelleaV
+// ⚙️ Configuration du panneau d'administration Soumi-Store
 // Collez ici la MÊME configuration Firebase que dans boutique/js/config.js.
 // Tant que firebaseConfig vaut null : MODE DÉMO (données dans ce navigateur,
-// identifiants : admin@belleav.dz / admin123).
+// identifiants : admin@soumi-store.dz / admin123).
 export const firebaseConfig = {
   apiKey: "AIzaSyB0m0B7hXeXwcVofAkzqIMk52X9T9eHF1U",
   authDomain: "soumistore-86e14.firebaseapp.com",

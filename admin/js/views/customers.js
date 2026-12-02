@@ -56,7 +56,7 @@ export function render(root) {
     const s = t.closest('[data-seg]'); if (s) { st.seg = s.dataset.seg; st.page = 1; root.querySelectorAll('[data-seg]').forEach((b) => b.classList.toggle('on', b === s)); return draw(); }
     const so = t.closest('[data-sort]'); if (so) { const k = so.dataset.sort; st.sort = { key: k, dir: st.sort.key === k ? -st.sort.dir : -1 }; return draw(); }
     const pg = t.closest('[data-page]'); if (pg) { st.page = Number(pg.dataset.page); return draw(); }
-    if (t.closest('#cCsv')) return csvDownload('clientes-belleav.csv', [['Nom', 'Téléphone', 'Wilaya', 'Commune', 'Commandes', 'Livrées', 'Annulées/retours', 'Total dépensé', 'Première commande', 'Dernière commande', 'Profil'], ...filtered().map((c) => [c.name, c.phone, c.wilaya, c.commune, c.count, c.delivered, c.bad, c.spent, fmtDate(c.first, false), fmtDate(c.last, false), SEG[c.seg][0]])]);
+    if (t.closest('#cCsv')) return csvDownload('clientes-soumistore.csv', [['Nom', 'Téléphone', 'Wilaya', 'Commune', 'Commandes', 'Livrées', 'Annulées/retours', 'Total dépensé', 'Première commande', 'Dernière commande', 'Profil'], ...filtered().map((c) => [c.name, c.phone, c.wilaya, c.commune, c.count, c.delivered, c.bad, c.spent, fmtDate(c.first, false), fmtDate(c.last, false), SEG[c.seg][0]])]);
     const r = t.closest('[data-cust]');
     if (r) {
       const c = all.find((x) => x.phone === r.dataset.cust);

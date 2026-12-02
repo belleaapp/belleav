@@ -10,7 +10,7 @@ import { placeOrder, getOrder, sendMessage } from './orders.js';
 import { CONFIG } from './config.js';
 
 const view = () => $('#view');
-const title = (t) => (document.title = t ? `${t} · ${cat.settings.storeName || 'BelleaV'}` : `${cat.settings.storeName || 'BelleaV'} — Mode modeste, hijabs & abayas`);
+const title = (t) => (document.title = t ? `${t} · ${cat.settings.storeName || 'Soumi-Store'}` : `${cat.settings.storeName || 'Soumi-Store'} — Mode modeste, hijabs & abayas`);
 const nl2p = (s) => esc(s || '').split(/\n{2,}/).map((b) => `<p>${b.replace(/\n/g, '<br>')}</p>`).join('');
 const crumbs = (items) => `<nav class="crumbs" aria-label="Fil d'Ariane"><a href="#/">Accueil</a>${items.map(([l, h]) => (h ? ` / <a href="${h}">${esc(l)}</a>` : ` / <span>${esc(l)}</span>`)).join('')}</nav>`;
 
@@ -475,7 +475,7 @@ export function thanks(ctx) {
   let o = null;
   try { o = JSON.parse(sessionStorage.getItem('bv_last_order')); } catch {}
   if (o && o.id !== code) o = null;
-  const msg = o ? `Bonjour BelleaV, je viens de passer la commande ${o.id} (${fmt(o.total)}) au nom de ${o.customer.firstName} ${o.customer.lastName}.` : `Bonjour, ma commande ${code}`;
+  const msg = o ? `Bonjour Soumi-Store, je viens de passer la commande ${o.id} (${fmt(o.total)}) au nom de ${o.customer.firstName} ${o.customer.lastName}.` : `Bonjour, ma commande ${code}`;
   view().innerHTML = `<div class="container narrow"><div class="thanks card-box">
     <div class="thanks-ic">${I.check}</div>
     <h1>Merci${o ? ' ' + esc(o.customer.firstName) : ''} !</h1>
@@ -552,7 +552,7 @@ export function contact() {
   <div class="contact">
     <div class="contact-info card-box">
       <p>Une question sur une taille, une commande ou un échange ? Notre équipe vous répond avec plaisir.</p>
-      ${s.whatsapp ? `<a class="c-item" target="_blank" rel="noopener" href="${waLink('Bonjour BelleaV !')}">${I.whatsapp}<span><b>WhatsApp</b>${esc(s.whatsapp)}</span></a>` : ''}
+      ${s.whatsapp ? `<a class="c-item" target="_blank" rel="noopener" href="${waLink('Bonjour Soumi-Store !')}">${I.whatsapp}<span><b>WhatsApp</b>${esc(s.whatsapp)}</span></a>` : ''}
       ${s.phone ? `<a class="c-item" href="tel:${esc(s.phone.replace(/\s/g, ''))}">${I.phone}<span><b>Téléphone</b>${esc(s.phone)}</span></a>` : ''}
       ${s.email ? `<a class="c-item" href="mailto:${esc(s.email)}">${I.mail}<span><b>E-mail</b>${esc(s.email)}</span></a>` : ''}
       ${s.address ? `<div class="c-item">${I.pin}<span><b>Adresse</b>${esc(s.address)}</span></div>` : ''}

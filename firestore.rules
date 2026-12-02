@@ -1,5 +1,5 @@
 rules_version = '2';
-// Règles de sécurité BelleaV
+// Règles de sécurité Soumi-Store
 // - La boutique ne LIT rien dans Firestore pour le catalogue (fichier publié dans Storage).
 // - Les clientes peuvent seulement CRÉER une commande / un message (jamais lire la liste).
 // - Le suivi de commande lit UN document par son numéro (non devinable) — jamais la liste.

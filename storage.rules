@@ -1,5 +1,5 @@
 rules_version = '2';
-// Storage BelleaV : lecture publique (photos + catalogue publié), écriture admin uniquement.
+// Storage Soumi-Store : lecture publique (photos + catalogue publié), écriture admin uniquement.
 service firebase.storage {
   match /b/{bucket}/o {
     function isAdmin() {

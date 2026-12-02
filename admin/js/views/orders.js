@@ -143,8 +143,8 @@ function openOrder(id) {
     const bad = same.filter((x) => ['annulee', 'retournee'].includes(x.status)).length;
     const idx = FLOW.indexOf(o.status);
     const next = idx >= 0 && idx < FLOW.length - 1 ? FLOW[idx + 1] : null;
-    const waConfirm = `Bonjour ${c.firstName}, c'est BelleaV 🌸 Nous avons bien reçu votre commande ${o.id} d'un montant de ${fmt(o.total)} (livraison ${o.delivery?.type === 'desk' ? 'au bureau' : 'à domicile'}, ${c.wilayaName}). Pouvez-vous nous la confirmer ? Merci !`;
-    const waShip = `Bonjour ${c.firstName}, votre commande BelleaV ${o.id} a été expédiée 🚚${o.trackingNumber ? ` N° de suivi : ${o.trackingNumber}${o.carrier ? ' (' + o.carrier + ')' : ''}.` : ''} Montant à régler à la livraison : ${fmt(o.total)}. Merci pour votre confiance !`;
+    const waConfirm = `Bonjour ${c.firstName}, c'est Soumi-Store 🌸 Nous avons bien reçu votre commande ${o.id} d'un montant de ${fmt(o.total)} (livraison ${o.delivery?.type === 'desk' ? 'au bureau' : 'à domicile'}, ${c.wilayaName}). Pouvez-vous nous la confirmer ? Merci !`;
+    const waShip = `Bonjour ${c.firstName}, votre commande Soumi-Store ${o.id} a été expédiée 🚚${o.trackingNumber ? ` N° de suivi : ${o.trackingNumber}${o.carrier ? ' (' + o.carrier + ')' : ''}.` : ''} Montant à régler à la livraison : ${fmt(o.total)}. Merci pour votre confiance !`;
     box.innerHTML = `
       <div class="mhead sticky"><div><h3 class="mono">${esc(o.id)}</h3><small class="muted">${fmtDate(o.createdAt)} · ${o.source === 'telephone' ? 'Commande téléphone' : 'Site web'}</small></div>${statusChip(o.status)}<button class="ibtn" data-mclose aria-label="Fermer">${I.close}</button></div>
       <div class="mbody">
@@ -293,7 +293,7 @@ function manualOrder() {
 /* ================= Export & impression ================= */
 function exportCsv(list) {
   if (!list.length) return toast('Rien à exporter', 'err');
-  csvDownload(`commandes-belleav-${new Date().toISOString().slice(0, 10)}.csv`, [
+  csvDownload(`commandes-soumistore-${new Date().toISOString().slice(0, 10)}.csv`, [
     ['N°', 'Date', 'Statut', 'Prénom', 'Nom', 'Téléphone', 'Téléphone 2', 'Wilaya', 'Commune', 'Adresse', 'Type livraison', 'Articles', 'Sous-total', 'Remise', 'Code promo', 'Livraison', 'Total', 'Transporteur', 'N° suivi', 'Note'],
     ...list.map((o) => [o.id, fmtDate(o.createdAt), STATUSES[o.status]?.label, o.customer?.firstName, o.customer?.lastName, o.customer?.phone, o.customer?.phone2, o.customer?.wilayaName, o.customer?.commune, o.customer?.address, o.delivery?.type === 'desk' ? 'Stop desk' : 'Domicile', o.items.map((i) => `${i.qty}x ${i.name} (${[i.color, i.size].filter(Boolean).join('/')})`).join(' | '), o.subtotal, o.discount, o.promoCode, o.delivery?.price, o.total, o.carrier, o.trackingNumber, o.customer?.notes]),
   ]);
@@ -313,14 +313,14 @@ function printOrders(list) {
     .cod{margin-top:18px;padding:12px;background:#f6efe9;border-radius:8px;text-align:center;font-size:15px}.ft{margin-top:22px;color:#888;font-size:11px;text-align:center}
     @media print{.noprint{display:none}}</style></head><body>
     <div class="noprint" style="padding:10px;text-align:center;background:#2b2024"><button onclick="print()" style="padding:8px 18px;font-size:14px">Imprimer</button></div>
-    ${list.map((o) => `<div class="bon"><div class="hd"><div><div class="logo">Bellea<span>V</span></div><div>${esc(s.phone || '')} · ${esc(s.email || '')}</div></div><div style="text-align:right"><h2>Bon de commande</h2><div class="mono" style="font-size:16px">${esc(o.id)}</div><div>${fmtDate(o.createdAt)}</div></div></div>
+    ${list.map((o) => `<div class="bon"><div class="hd"><div><div class="logo">Soumi<span>Store</span></div><div>${esc(s.phone || '')} · ${esc(s.email || '')}</div></div><div style="text-align:right"><h2>Bon de commande</h2><div class="mono" style="font-size:16px">${esc(o.id)}</div><div>${fmtDate(o.createdAt)}</div></div></div>
       <div class="g"><div class="box"><b>Destinataire</b><div style="font-size:15px;font-weight:600">${esc(o.customer?.firstName)} ${esc(o.customer?.lastName)}</div><div>☎ ${esc(o.customer?.phone)}${o.customer?.phone2 ? ' / ' + esc(o.customer.phone2) : ''}</div></div>
       <div class="box"><b>Livraison ${o.delivery?.type === 'desk' ? '— STOP DESK' : '— DOMICILE'}</b><div style="font-size:15px;font-weight:600">${String(o.customer?.wilaya).padStart(2, '0')} - ${esc(o.customer?.wilayaName)} · ${esc(o.customer?.commune)}</div><div>${esc(o.customer?.address || '')}</div>${o.trackingNumber ? `<div>Suivi : ${esc(o.carrier || '')} ${esc(o.trackingNumber)}</div>` : ''}</div></div>
       <table><thead><tr><th>Article</th><th>Couleur / Taille</th><th class="n">Qté</th><th class="n">P.U.</th><th class="n">Total</th></tr></thead><tbody>${o.items.map((i) => `<tr><td>${esc(i.name)}<br><small class="mono">${esc(i.sku || '')}</small></td><td>${[i.color, i.size].filter(Boolean).map(esc).join(' / ')}</td><td class="n">${i.qty}</td><td class="n">${fmt(i.price)}</td><td class="n">${fmt(i.price * i.qty)}</td></tr>`).join('')}</tbody></table>
       <div class="tot"><div><span>Sous-total</span><span>${fmt(o.subtotal)}</span></div>${o.discount ? `<div><span>Remise</span><span>-${fmt(o.discount)}</span></div>` : ''}<div><span>Livraison</span><span>${fmt(o.delivery?.price || 0)}</span></div><div class="g2"><span>TOTAL</span><span>${fmt(o.total)}</span></div></div>
       <div class="cod">💵 Paiement à la livraison : <b>${fmt(o.total)}</b></div>
       ${o.customer?.notes ? `<p><b>Note :</b> ${esc(o.customer.notes)}</p>` : ''}
-      <div class="ft">Merci pour votre confiance ♡ Échange possible sous 7 jours — ${esc(s.storeName || 'BelleaV')}</div></div>`).join('')}
+      <div class="ft">Merci pour votre confiance ♡ Échange possible sous 7 jours — ${esc(s.storeName || 'Soumi-Store')}</div></div>`).join('')}
     <script>setTimeout(()=>print(),400)<\/script></body></html>`);
   w.document.close();
 }

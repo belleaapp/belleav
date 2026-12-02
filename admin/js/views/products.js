@@ -90,7 +90,7 @@ export function render(root, params) {
     if (dup) { const p = S.products.find((x) => x.id === dup.dataset.dup); return editor({ ...structuredClone(p), id: null, name: p.name + ' (copie)', slug: '', sku: '', sold: 0, active: false }); }
     const ed = t.closest('[data-edit]'); if (ed) return editor(S.products.find((p) => p.id === ed.dataset.edit));
     if (t.closest('#pNew')) return editor(null);
-    if (t.closest('#pCsv')) return csvDownload(`produits-belleav-${new Date().toISOString().slice(0, 10)}.csv`, [['Référence', 'Nom', 'Catégorie', 'Prix', 'Ancien prix', 'Stock total', 'Détail stock', 'Couleurs', 'Ventes', 'En ligne'], ...filtered().map((p) => [p.sku, p.name, catName(p.category), p.price, p.oldPrice || '', totalStock(p), (p.sizes || []).map((s) => `${s.label}:${s.stock}`).join(' '), (p.colors || []).map((c) => c.name).join(', '), p.sold || 0, p.active !== false ? 'oui' : 'non'])]);
+    if (t.closest('#pCsv')) return csvDownload(`produits-soumistore-${new Date().toISOString().slice(0, 10)}.csv`, [['Référence', 'Nom', 'Catégorie', 'Prix', 'Ancien prix', 'Stock total', 'Détail stock', 'Couleurs', 'Ventes', 'En ligne'], ...filtered().map((p) => [p.sku, p.name, catName(p.category), p.price, p.oldPrice || '', totalStock(p), (p.sizes || []).map((s) => `${s.label}:${s.stock}`).join(' '), (p.colors || []).map((c) => c.name).join(', '), p.sold || 0, p.active !== false ? 'oui' : 'non'])]);
     const b = t.closest('[data-bulk]');
     if (b) {
       const a = b.dataset.bulk;

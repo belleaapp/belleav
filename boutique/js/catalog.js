@@ -52,7 +52,7 @@ async function fetchFresh() {
   try {
     return await loadScript(storageUrl('catalog.js'));
   } catch (e) {
-    console.warn('[BelleaV] catalogue Storage indisponible, repli sur data/catalog.json', e);
+    console.warn('[Soumi-Store] catalogue Storage indisponible, repli sur data/catalog.json', e);
     return (await fetch('data/catalog.json', { cache: 'no-cache' })).json();
   }
 }

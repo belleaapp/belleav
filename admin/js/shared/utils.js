@@ -128,7 +128,7 @@ export function placeholder(p, i = 0) {
   const fg = cols[i % cols.length].hex || '#c9a27e';
   const bg = BGS[i % BGS.length];
   const shape = SHAPES[shapeFor(p.category)].replace(/BG/g, bg).replace(/FG/g, fg);
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 800"><rect width="600" height="800" fill="${bg}"/><circle cx="300" cy="420" r="250" fill="#fff" opacity=".35"/><g fill="${fg}" stroke="rgba(0,0,0,.12)" stroke-width="3">${shape}</g><text x="300" y="770" text-anchor="middle" font-family="Georgia,serif" font-size="22" letter-spacing="6" fill="#9b8f84" opacity=".7">BELLEAV</text></svg>`;
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 800"><rect width="600" height="800" fill="${bg}"/><circle cx="300" cy="420" r="250" fill="#fff" opacity=".35"/><g fill="${fg}" stroke="rgba(0,0,0,.12)" stroke-width="3">${shape}</g><text x="300" y="770" text-anchor="middle" font-family="Georgia,serif" font-size="22" letter-spacing="6" fill="#9b8f84" opacity=".7">SOUMI-STORE</text></svg>`;
   return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
 }
 

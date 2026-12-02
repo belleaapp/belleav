@@ -1,4 +1,4 @@
-// BelleaV — point d'entrée de la boutique (routeur, en-tête, panier, recherche)
+// Soumi-Store — point d'entrée de la boutique (routeur, en-tête, panier, recherche)
 import { $, $$, esc, debounce, productImages, norm } from './utils.js';
 import { I } from './icons.js';
 import { cat, loadCatalog, query } from './catalog.js';
@@ -56,7 +56,7 @@ function buildChrome() {
     $('#announce').hidden = false;
   }
   $('#mainNav').innerHTML = `<a href="#/boutique?new=1">Nouveautés</a>${femme.map((c) => `<a href="#/boutique?cat=${c.id}">${esc(c.name)}</a>`).join('')}<a href="#/boutique?group=enfant" class="nav-kids">Fillettes</a>${hasPromo ? '<a href="#/boutique?promo=1" class="nav-promo">Promos</a>' : ''}`;
-  $('#menuDrawer').innerHTML = `<div class="drawer-head"><a href="#/" class="logo" data-close>Bellea<span>V</span></a><button class="icon-btn" data-close aria-label="Fermer">${I.close}</button></div>
+  $('#menuDrawer').innerHTML = `<div class="drawer-head"><a href="#/" class="logo" data-close>Soumi<span>Store</span></a><button class="icon-btn" data-close aria-label="Fermer">${I.close}</button></div>
     <div class="drawer-body menu">
       <a href="#/boutique?new=1" data-close>Nouveautés ${I.chevron}</a>
       ${hasPromo ? `<a href="#/boutique?promo=1" class="nav-promo" data-close>Promotions ${I.chevron}</a>` : ''}
@@ -68,18 +68,18 @@ function buildChrome() {
       <a href="#/favoris" data-close>${I.heart} Mes favoris</a>
       <a href="#/suivi" data-close>${I.box} Suivi de commande</a>
       <a href="#/contact" data-close>${I.mail} Contact</a>
-      <a href="${waLink('Bonjour BelleaV !')}" target="_blank" rel="noopener" class="btn btn-accent btn-block mt">${I.whatsapp} Écrire sur WhatsApp</a>
+      <a href="${waLink('Bonjour Soumi-Store !')}" target="_blank" rel="noopener" class="btn btn-accent btn-block mt">${I.whatsapp} Écrire sur WhatsApp</a>
       <button class="btn btn-ghost btn-block install-btn" hidden>${I.download} Installer l'application</button>
     </div>`;
   $('#footer').innerHTML = `<div class="container">
     <div class="foot-grid">
-      <div><a href="#/" class="logo light">Bellea<span>V</span></a><p>${esc(s.tagline || '')}</p>
+      <div><a href="#/" class="logo light">Soumi<span>Store</span></a><p>${esc(s.tagline || '')}</p>
         <div class="socials">${s.instagram ? `<a class="icon-btn round" href="${esc(s.instagram)}" target="_blank" rel="noopener" aria-label="Instagram">${I.insta}</a>` : ''}${s.facebook ? `<a class="icon-btn round" href="${esc(s.facebook)}" target="_blank" rel="noopener" aria-label="Facebook">${I.fb}</a>` : ''}${s.tiktok ? `<a class="icon-btn round" href="${esc(s.tiktok)}" target="_blank" rel="noopener" aria-label="TikTok">${I.tiktok}</a>` : ''}${s.whatsapp ? `<a class="icon-btn round" href="${waLink('Bonjour !')}" target="_blank" rel="noopener" aria-label="WhatsApp">${I.whatsapp}</a>` : ''}</div></div>
       <div><h4>Boutique</h4>${femme.slice(0, 6).map((c) => `<a href="#/boutique?cat=${c.id}">${esc(c.name)}</a>`).join('')}<a href="#/boutique?group=enfant">Fillettes</a></div>
       <div><h4>Aide</h4><a href="#/suivi">Suivi de commande</a><a href="#/page/livraison">Livraison</a><a href="#/page/retours">Retours & échanges</a><a href="#/page/guide-tailles">Guide des tailles</a><a href="#/page/faq">FAQ</a></div>
-      <div><h4>BelleaV</h4><a href="#/page/a-propos">À propos</a><a href="#/contact">Contact</a>${s.phone ? `<a href="tel:${esc(s.phone.replace(/\s/g, ''))}">${esc(s.phone)}</a>` : ''}${s.email ? `<a href="mailto:${esc(s.email)}">${esc(s.email)}</a>` : ''}<button class="link install-btn" hidden>${I.download} Installer l'application</button></div>
+      <div><h4>Soumi-Store</h4><a href="#/page/a-propos">À propos</a><a href="#/contact">Contact</a>${s.phone ? `<a href="tel:${esc(s.phone.replace(/\s/g, ''))}">${esc(s.phone)}</a>` : ''}${s.email ? `<a href="mailto:${esc(s.email)}">${esc(s.email)}</a>` : ''}<button class="link install-btn" hidden>${I.download} Installer l'application</button></div>
     </div>
-    <div class="foot-bottom"><span>© ${new Date().getFullYear()} ${esc(s.storeName || 'BelleaV')} — Tous droits réservés</span><span>${I.cash} Paiement à la livraison · ${I.truck} 58 wilayas</span></div>
+    <div class="foot-bottom"><span>© ${new Date().getFullYear()} ${esc(s.storeName || 'Soumi-Store')} — Tous droits réservés</span><span>${I.cash} Paiement à la livraison · ${I.truck} 58 wilayas</span></div>
   </div>`;
   if (!firebaseConfig && !document.querySelector('.demo-flag')) document.body.insertAdjacentHTML('beforeend', '<div class="demo-flag" title="Firebase non configuré : catalogue local et commandes enregistrées dans ce navigateur">Mode démo</div>');
   updateBadges();
