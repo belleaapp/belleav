@@ -2,18 +2,14 @@
 
 Plateforme complète pour vendre des **hijabs, abayas, khimars, robes et ensembles pour femmes**, avec un **petit espace Fillettes** (2–12 ans).
 
-| Dossier | Rôle |
-|---|---|
-| `boutique/` | Site client, installable comme application (PWA « Soumi-Store ») |
-| `admin/` | Panneau de gestion de la base Firebase (site séparé) |
-| `firestore.rules`, `storage.rules` | Règles de sécurité Firebase |
-| `firebase.json`, `.firebaserc` | Hébergement des 2 sites sur Firebase Hosting |
+La plateforme est répartie sur **deux dépôts GitHub**, donc **deux sites GitHub Pages** :
 
-**En ligne (deux sites séparés) :**
-- Boutique : https://soumi-store.web.app
-- Admin : https://soumistore-86e14.web.app (adresse à ne pas diffuser)
+| Dépôt | Site | Rôle |
+|---|---|---|
+| `soumi-store` (celui-ci) | https://belleaapp.github.io/soumi-store/ | **Boutique** des clientes, installable comme application (PWA « Soumi-Store ») + règles Firebase |
+| `soumi-store-admin` | https://belleaapp.github.io/soumi-store-admin/ | **Administration** : gère les produits, commandes, stocks et paramètres de la boutique |
 
-Chaque `git push` sur `main` redéploie automatiquement les deux sites et les règles Firestore (`.github/workflows/deploy.yml`, secret `FIREBASE_SERVICE_ACCOUNT`).
+Les deux sites partagent la même base Firebase (`soumistore-86e14`). L'admin écrit dans Firebase et publie le catalogue ; la boutique ne fait que l'afficher.
 
 Aucune étape de compilation : HTML, CSS et JavaScript purs (modules ES). Le SDK Firebase est chargé depuis le CDN de Google.
 
@@ -26,8 +22,8 @@ cd belleav
 python3 -m http.server 8080
 ```
 
-- Boutique : http://localhost:8080/boutique/
-- Admin : http://localhost:8080/admin/ — identifiants démo : `admin@soumi-store.dz` / `admin123`
+- Boutique : http://localhost:8080/ (dans ce dépôt)
+- Admin : lancez le même serveur dans le dépôt `soumi-store-admin` — identifiants démo : `admin@soumi-store.dz` / `admin123`
 
 En mode démo, tout est stocké dans le navigateur. Les deux sites partagent les mêmes données (même origine) : une commande passée sur la boutique **apparaît en temps réel** dans l'admin, et un produit publié depuis l'admin apparaît sur la boutique.
 
