@@ -22,5 +22,6 @@ export const firebaseConfig = {
 */
 export const SDK = 'https://www.gstatic.com/firebasejs/10.12.2';
 // Adresse publique de la boutique (pour les liens "Voir sur la boutique")
-export const SHOP_URL = '../boutique/';
+// Adresse de la boutique (site séparé). En local, on utilise le dossier voisin.
+export const SHOP_URL = /^(localhost|127\.0\.0\.1)$/.test(location.hostname) ? '../boutique/' : 'https://soumi-store.web.app/';
 export const CURRENCY = 'DA';

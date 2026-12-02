@@ -9,7 +9,11 @@ Plateforme complète pour vendre des **hijabs, abayas, khimars, robes et ensembl
 | `firestore.rules`, `storage.rules` | Règles de sécurité Firebase |
 | `firebase.json`, `.firebaserc` | Hébergement des 2 sites sur Firebase Hosting |
 
-**Démo en ligne :** https://belleaapp.github.io/belleav/ (boutique + admin, mode démo)
+**En ligne (deux sites séparés) :**
+- Boutique : https://soumi-store.web.app
+- Admin : https://soumistore-86e14.web.app (adresse à ne pas diffuser)
+
+Chaque `git push` sur `main` redéploie automatiquement les deux sites et les règles Firestore (`.github/workflows/deploy.yml`, secret `FIREBASE_SERVICE_ACCOUNT`).
 
 Aucune étape de compilation : HTML, CSS et JavaScript purs (modules ES). Le SDK Firebase est chargé depuis le CDN de Google.
 
