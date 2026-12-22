@@ -1,7 +1,8 @@
 // Soumi-Store — point d'entrée de la boutique (routeur, en-tête, panier, recherche)
-import { $, $$, esc, debounce, productImages, norm } from './utils.js';
+import { $, $$, esc, debounce, productImages, imageForColor, norm } from './utils.js';
 import { I } from './icons.js';
-import { cat, loadCatalog, query } from './catalog.js';
+import { cat, loadCatalog, query, catsOf, catLabel, mainGroup } from './catalog.js';
+import { reveal, transition, flyToCart } from './motion.js';
 import { cart, wishlist, on, searches } from './store.js';
 import { fmt, go, toast, openPanel, closeAll } from './ui.js';
 import { cartDrawerHtml, bindLines, href, priceHtml, waLink } from './components.js';
@@ -11,6 +12,7 @@ import { firebaseConfig } from './config.js';
 const routes = [
   [/^$/, V.home],
   [/^boutique$/, V.shop],
+  [/^decouvrir$/, V.discover],
   [/^produit\/(.+)$/, V.product],
   [/^panier$/, V.cartPage],
   [/^commande$/, V.checkout],
@@ -34,52 +36,60 @@ function render() {
   for (const [re, f] of routes) { const mm = path.match(re); if (mm) { fn = f; m = mm; break; } }
   const ctx = { path, params, m };
   if (current.fn === fn && current.path === path && current.inst?.update) { current.inst.update(ctx); return; }
-  current.inst?.destroy?.();
-  closeAll(false);
-  const inst = fn(ctx);
-  current = { fn, inst, path };
-  window.scrollTo({ top: 0, behavior: 'instant' });
+  const draw = () => {
+    current.inst?.destroy?.();
+    closeAll(false);
+    current = { fn, inst: fn(ctx), path };
+    window.scrollTo({ top: 0, behavior: 'instant' });
+    reveal($('#view'));
+    navState();
+    $('#view').focus({ preventScroll: true });
+  };
+  current.fn ? transition(draw) : draw();
+}
+function navState() {
   const h = location.hash || '#/';
   $$('.main-nav a, .bottom-nav a').forEach((a) => a.classList.toggle('on', a.getAttribute('href') === h));
-  $('#view').focus({ preventScroll: true });
 }
 
 /* ---------------- En-tête, menu, pied de page ---------------- */
 function buildChrome() {
   const s = cat.settings;
-  const cats = [...cat.cats.values()];
-  const femme = cats.filter((c) => c.group !== 'enfant');
+  const main = catsOf(mainGroup());
+  const others = cat.groups.slice(1).filter((x) => catsOf(x.id).length);
+  const name = s.storeName || cat.site.name;
+  const [l1, l2 = ''] = cat.site.logo || [name];
+  const logo = `${esc(l1)}<span>${esc(l2)}</span>`;
+  $$('[data-logo]').forEach((x) => (x.innerHTML = logo));
   const hasPromo = cat.products.some((p) => p._disc && p._stock);
   if (s.announcement) {
     const parts = s.announcement.split('·').map((x) => x.trim()).filter(Boolean);
     $('#announce').innerHTML = `<div class="announce-track">${[...parts, ...parts].map((p) => `<span>${esc(p)}</span>`).join('')}</div>`;
     $('#announce').hidden = false;
   }
-  $('#mainNav').innerHTML = `<a href="#/boutique?new=1">Nouveautés</a>${femme.map((c) => `<a href="#/boutique?cat=${c.id}">${esc(c.name)}</a>`).join('')}<a href="#/boutique?group=enfant" class="nav-kids">Fillettes</a>${hasPromo ? '<a href="#/boutique?promo=1" class="nav-promo">Promos</a>' : ''}`;
-  $('#menuDrawer').innerHTML = `<div class="drawer-head"><a href="#/" class="logo" data-close>Soumi<span>Store</span></a><button class="icon-btn" data-close aria-label="Fermer">${I.close}</button></div>
+  $('#mainNav').innerHTML = `<a href="#/decouvrir" class="nav-disc">Découvrir</a><a href="#/boutique?new=1">Nouveautés</a>${main.map((c) => `<a href="#/boutique?cat=${c.id}">${esc(c.name)}</a>`).join('')}${others.map((x) => `<a href="#/boutique?group=${x.id}" class="nav-kids">${esc(x.label)}</a>`).join('')}${hasPromo ? '<a href="#/boutique?promo=1" class="nav-promo">Promos</a>' : ''}`;
+  $('#menuDrawer').innerHTML = `<div class="drawer-head"><a href="#/" class="logo" data-close>${logo}</a><button class="icon-btn" data-close aria-label="Fermer">${I.close}</button></div>
     <div class="drawer-body menu">
       <a href="#/boutique?new=1" data-close>Nouveautés ${I.chevron}</a>
       ${hasPromo ? `<a href="#/boutique?promo=1" class="nav-promo" data-close>Promotions ${I.chevron}</a>` : ''}
-      <p class="menu-title">Femme</p>
-      ${femme.map((c) => `<a href="#/boutique?cat=${c.id}" data-close>${esc(c.name)} ${I.chevron}</a>`).join('')}
-      <p class="menu-title">Fillettes</p>
-      ${cats.filter((c) => c.group === 'enfant').map((c) => `<a href="#/boutique?cat=${c.id}" data-close>${esc(c.name.replace(/^Fillettes\s*—\s*/, ''))} ${I.chevron}</a>`).join('')}
+      <a href="#/decouvrir" data-close>Découvrir les modèles ${I.chevron}</a>
+      ${cat.groups.map((x) => `<p class="menu-title">${esc(x.label)}</p>${catsOf(x.id).map((c) => `<a href="#/boutique?cat=${c.id}" data-close>${esc(catLabel(c))} ${I.chevron}</a>`).join('')}`).join('')}
       <p class="menu-title">Mon espace</p>
       <a href="#/favoris" data-close>${I.heart} Mes favoris</a>
       <a href="#/suivi" data-close>${I.box} Suivi de commande</a>
       <a href="#/contact" data-close>${I.mail} Contact</a>
-      <a href="${waLink('Bonjour Soumi-Store !')}" target="_blank" rel="noopener" class="btn btn-accent btn-block mt">${I.whatsapp} Écrire sur WhatsApp</a>
+      <a href="${waLink(`Bonjour ${name} !`)}" target="_blank" rel="noopener" class="btn btn-accent btn-block mt">${I.whatsapp} Écrire sur WhatsApp</a>
       <button class="btn btn-ghost btn-block install-btn" hidden>${I.download} Installer l'application</button>
     </div>`;
   $('#footer').innerHTML = `<div class="container">
     <div class="foot-grid">
-      <div><a href="#/" class="logo light">Soumi<span>Store</span></a><p>${esc(s.tagline || '')}</p>
+      <div><a href="#/" class="logo light">${logo}</a><p>${esc(s.tagline || '')}</p>
         <div class="socials">${s.instagram ? `<a class="icon-btn round" href="${esc(s.instagram)}" target="_blank" rel="noopener" aria-label="Instagram">${I.insta}</a>` : ''}${s.facebook ? `<a class="icon-btn round" href="${esc(s.facebook)}" target="_blank" rel="noopener" aria-label="Facebook">${I.fb}</a>` : ''}${s.tiktok ? `<a class="icon-btn round" href="${esc(s.tiktok)}" target="_blank" rel="noopener" aria-label="TikTok">${I.tiktok}</a>` : ''}${s.whatsapp ? `<a class="icon-btn round" href="${waLink('Bonjour !')}" target="_blank" rel="noopener" aria-label="WhatsApp">${I.whatsapp}</a>` : ''}</div></div>
-      <div><h4>Boutique</h4>${femme.slice(0, 6).map((c) => `<a href="#/boutique?cat=${c.id}">${esc(c.name)}</a>`).join('')}<a href="#/boutique?group=enfant">Fillettes</a></div>
+      <div><h4>Boutique</h4>${main.slice(0, 6).map((c) => `<a href="#/boutique?cat=${c.id}">${esc(c.name)}</a>`).join('')}${others.map((x) => `<a href="#/boutique?group=${x.id}">${esc(x.label)}</a>`).join('')}</div>
       <div><h4>Aide</h4><a href="#/suivi">Suivi de commande</a><a href="#/page/livraison">Livraison</a><a href="#/page/retours">Retours & échanges</a><a href="#/page/guide-tailles">Guide des tailles</a><a href="#/page/faq">FAQ</a></div>
-      <div><h4>Soumi-Store</h4><a href="#/page/a-propos">À propos</a><a href="#/contact">Contact</a>${s.phone ? `<a href="tel:${esc(s.phone.replace(/\s/g, ''))}">${esc(s.phone)}</a>` : ''}${s.email ? `<a href="mailto:${esc(s.email)}">${esc(s.email)}</a>` : ''}<button class="link install-btn" hidden>${I.download} Installer l'application</button></div>
+      <div><h4>${esc(name)}</h4><a href="#/page/a-propos">À propos</a><a href="#/contact">Contact</a>${s.phone ? `<a href="tel:${esc(s.phone.replace(/\s/g, ''))}">${esc(s.phone)}</a>` : ''}${s.email ? `<a href="mailto:${esc(s.email)}">${esc(s.email)}</a>` : ''}<button class="link install-btn" hidden>${I.download} Installer l'application</button></div>
     </div>
-    <div class="foot-bottom"><span>© ${new Date().getFullYear()} ${esc(s.storeName || 'Soumi-Store')} — Tous droits réservés</span><span>${I.cash} Paiement à la livraison · ${I.truck} 58 wilayas</span></div>
+    <div class="foot-bottom"><span>© ${new Date().getFullYear()} ${esc(name)} — Tous droits réservés</span><span>${I.cash} Paiement à la livraison · ${I.truck} 58 wilayas</span></div>
   </div>`;
   if (!firebaseConfig && !document.querySelector('.demo-flag')) document.body.insertAdjacentHTML('beforeend', '<div class="demo-flag" title="Firebase non configuré : catalogue local et commandes enregistrées dans ce navigateur">Mode démo</div>');
   updateBadges();
@@ -147,6 +157,14 @@ function bindGlobal() {
       $$(`[data-wish="${w.dataset.wish}"]`).forEach((b) => { b.classList.toggle('on', on); b.innerHTML = on ? I.heartFill : I.heart; });
       toast(on ? 'Ajouté aux favoris' : 'Retiré des favoris', on ? { action: 'Voir', href: '#/favoris' } : {});
     }
+    // Pastille de couleur sur une carte : la photo change sans quitter la page
+    const d = e.target.closest('[data-dot]');
+    if (d) {
+      const c = d.closest('.card'), p = cat.byId.get(c.dataset.id);
+      c.querySelector('.card-media img').src = productImages(p)[imageForColor(p, Number(d.dataset.dot))];
+      c.classList.add('picked');
+      $$('[data-dot]', c).forEach((x) => x.classList.toggle('on', x === d));
+    }
     const q = e.target.closest('[data-quick]');
     if (q) {
       e.preventDefault();
@@ -154,6 +172,7 @@ function bindGlobal() {
       const instock = (p.sizes || []).filter((s) => s.stock > 0);
       if ((p.sizes || []).length <= 1 && (p.colors || []).length <= 1 && instock.length) {
         cart.add(p.id, instock[0].label, p.colors?.[0]?.name || '', 1, instock[0].stock);
+        flyToCart(q.closest('.card, .deck-item, .look-it')?.querySelector('img'));
         toast('Ajouté au panier', { action: 'Voir le panier', href: '#/panier' });
       } else V.quickView(p);
     }
@@ -165,10 +184,11 @@ function bindGlobal() {
   });
   bindLines($('#cartDrawer'));
   on('cart', () => { updateBadges(); if ($('#cartDrawer').classList.contains('open')) drawCart(); window.dispatchEvent(new Event('bv-cart')); $('#cartBtn').classList.remove('bump'); void $('#cartBtn').offsetWidth; $('#cartBtn').classList.add('bump'); });
+  window.addEventListener('bv-open-cart', () => { drawCart(); openPanel('cartDrawer'); });
   on('wish', () => { updateBadges(); window.dispatchEvent(new Event('bv-wish')); });
   window.addEventListener('hashchange', render);
   window.addEventListener('route', render);
-  window.addEventListener('storage', (e) => { if (e.key === 'bv_cart') { cart.items = JSON.parse(e.newValue || '[]'); updateBadges(); } });
+  window.addEventListener('storage', (e) => { if (e.key === (globalThis.__BV_NS || '') + 'bv_cart') { cart.items = JSON.parse(e.newValue || '[]'); updateBadges(); } });
   let lastY = 0;
   window.addEventListener('scroll', () => {
     const y = window.scrollY;
@@ -197,7 +217,15 @@ document.addEventListener('click', async (e) => {
 /* ---------------- Démarrage ---------------- */
 (async function boot() {
   try {
-    await loadCatalog(() => { buildChrome(); current = { fn: null }; render(); toast('Catalogue mis à jour'); });
+    await loadCatalog(() => {
+      buildChrome();
+      if (/^#\/(commande|decouvrir|merci)/.test(location.hash)) return; // ne pas interrompre une saisie ou une lecture
+      const y = scrollY;
+      current.inst?.destroy?.();
+      current = { fn: null };
+      render();
+      scrollTo({ top: y, behavior: 'instant' });
+    });
   } catch (e) {
     console.error(e);
     $('#view').innerHTML = `<div class="container"><div class="empty big"><h3>Impossible de charger le catalogue</h3><p>Vérifiez votre connexion internet puis réessayez.</p><button class="btn btn-dark" onclick="location.reload()">Réessayer</button></div></div>`;

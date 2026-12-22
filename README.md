@@ -6,7 +6,7 @@ La plateforme est répartie sur **deux dépôts GitHub**, donc **deux sites GitH
 
 | Dépôt | Site | Rôle |
 |---|---|---|
-| `soumi-store` (celui-ci) | https://belleaapp.github.io/soumi-store/ | **Boutique** des clientes, installable comme application (PWA « Soumi-Store ») + règles Firebase |
+| `soumi-store` (celui-ci) | https://belleaapp.github.io/belleav/ | **Boutique** des clientes, installable comme application (PWA « Soumi-Store ») + règles Firebase |
 | `soumi-store-admin` | https://belleaapp.github.io/soumi-store-admin/ | **Administration** : gère les produits, commandes, stocks et paramètres de la boutique |
 
 Les deux sites partagent la même base Firebase (`soumistore-86e14`). L'admin écrit dans Firebase et publie le catalogue ; la boutique ne fait que l'afficher.
@@ -62,7 +62,7 @@ En mode démo, tout est stocké dans le navigateur. Les deux sites partagent les
    - *Storage* → Commencer.
 4. **Déclarer l'administratrice** : Firestore → *Commencer une collection* `admins` → ID du document = **UID** de l'utilisateur (visible dans Authentication), avec un champ libre, par ex. `email`. Astuce : si vous vous connectez à l'admin avant cette étape, l'UID s'affiche à l'écran avec un bouton pour le copier.
 5. **Coller la configuration Web** (Paramètres du projet → Vos applications → `</>` Web) dans les **deux** fichiers :
-   - `boutique/js/config.js` → `export const firebaseConfig = { ... }`
+   - `js/config.js` → `export const firebaseConfig = { ... }`
    - `admin/js/config.js` → même objet
 6. **Déployer les règles et les sites** (avec [Firebase CLI](https://firebase.google.com/docs/cli)) :
 
@@ -89,7 +89,7 @@ En mode démo, tout est stocké dans le navigateur. Les deux sites partagent les
 7. **Premier remplissage** : dans l'admin, *Paramètres → Données & sauvegarde → Importer les exemples* (32 produits de démonstration), ou créez directement vos propres produits. Le catalogue est publié automatiquement.
 8. Dans `admin/js/config.js`, renseignez `SHOP_URL` avec l'adresse de la boutique (pour les liens « Voir sur la boutique »).
 
-> **Alternative sans Storage pour le catalogue** : *Paramètres → Données → Exporter catalog.json*, placez le fichier dans `boutique/data/`, mettez `catalogUrl: 'data/catalog.json'` dans `boutique/js/config.js`, puis lancez `firebase deploy --only hosting:boutique`. Les photos nécessitent toutefois Storage (ou des URL d'images externes).
+> **Sans Firebase Storage (donc sans carte bancaire)** : dans l'admin, *Boutiques → Mise en ligne*, connectez GitHub. Le catalogue (`data/…json`) et les photos (`media/…`) sont envoyés dans ce dépôt, et GitHub Pages met le site à jour en une minute environ.
 
 ---
 
@@ -132,7 +132,18 @@ La boutique est déjà une PWA installable (bouton « Installer l'application »
 ---
 
 ## 6. Personnalisation rapide
-- Couleurs et polices de la boutique : variables en haut de `boutique/css/style.css`
-- Logo / icône : `boutique/icons/icon.svg` (+ PNG 192/512)
-- Tarifs de livraison par défaut : `boutique/js/wilayas.js` (modifiables ensuite dans l'admin)
+- Couleurs et polices de la boutique : variables en haut de `css/style.css`
+- Logo / icône : `icons/icon.svg` (+ PNG 192/512)
+- Tarifs de livraison par défaut : `js/wilayas.js` (modifiables ensuite dans l'admin)
 - Tant qu'un produit n'a pas de photo, un visuel élégant est généré automatiquement selon sa catégorie et sa couleur
+
+---
+
+## 7. Lancer une autre boutique (homme, enfant…)
+1. Une seule fois : Firebase → Firestore → Règles, collez `firestore.rules`, puis « Publier ».
+2. Admin → *Boutiques → Nouvelle boutique* : modèle, nom, identifiant (ex. `homme`). Ajoutez les produits, ils sont publiés.
+3. La boutique est visible à l'adresse du site suivie de `?store=homme`.
+
+**Lui donner son propre site** : copiez ce dépôt sous un autre nom, mettez `data-store="homme"` dans la première balise de `index.html`, adaptez le titre, la description, `manifest.webmanifest` et les icônes, activez Pages, puis indiquez l'adresse et le dépôt dans *Boutiques → Identité & couleurs → Adresse et dépôt GitHub*. La clé GitHub de l'admin doit aussi avoir accès à ce dépôt.
+
+Données : la boutique principale est à la racine de Firestore, les autres dans `boutiques/{identifiant}/…`.

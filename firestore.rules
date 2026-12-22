@@ -18,7 +18,7 @@ service cloud.firestore {
       let c = d.customer;
       return d.keys().hasOnly(['id', 'status', 'source', 'customer', 'delivery', 'items', 'subtotal', 'discount', 'promoCode', 'total', 'createdAt'])
         && d.id == id
-        && id.matches('^BV-[A-Z0-9]{8}$')
+        && id.matches('^[A-Z]{2,4}-[A-Z0-9]{8}$')
         && d.status == 'nouvelle'
         && d.createdAt == request.time
         && d.items is list && d.items.size() > 0 && d.items.size() <= 50
@@ -39,14 +39,37 @@ service cloud.firestore {
       allow list, update, delete: if isAdmin();
     }
 
+    function validMessage() {
+      let d = request.resource.data;
+      return d.keys().hasOnly(['name', 'phone', 'subject', 'message', 'read', 'createdAt'])
+        && str(d.name, 1, 100)
+        && str(d.phone, 9, 20)
+        && str(d.message, 5, 2000)
+        && d.read == false
+        && d.createdAt == request.time;
+    }
     match /messages/{msgId} {
-      allow create: if request.resource.data.keys().hasOnly(['name', 'phone', 'subject', 'message', 'read', 'createdAt'])
-        && str(request.resource.data.name, 1, 100)
-        && str(request.resource.data.phone, 9, 20)
-        && str(request.resource.data.message, 5, 2000)
-        && request.resource.data.read == false
-        && request.resource.data.createdAt == request.time;
+      allow create: if validMessage();
       allow read, update, delete: if isAdmin();
+    }
+
+    // Autres boutiques (homme, enfant…) : mêmes droits, chacune dans son dossier.
+    // Une commande n'est acceptée que si la boutique existe.
+    function storeOpen(sid) { return exists(/databases/$(database)/documents/boutiques/$(sid)); }
+    match /boutiques/{sid} {
+      allow read, write: if isAdmin();
+      match /orders/{orderId} {
+        allow create: if validOrder(orderId) && storeOpen(sid);
+        allow get: if true;
+        allow list, update, delete: if isAdmin();
+      }
+      match /messages/{msgId} {
+        allow create: if validMessage() && storeOpen(sid);
+        allow read, update, delete: if isAdmin();
+      }
+      match /{col}/{docId} {
+        allow read, write: if isAdmin() && col in ['products', 'categories', 'promos', 'settings', 'meta'];
+      }
     }
 
     // Lecture de son propre statut admin (création manuelle dans la console)

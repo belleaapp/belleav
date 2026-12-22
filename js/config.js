@@ -11,20 +11,15 @@ export const firebaseConfig = {
   messagingSenderId: "481578859376",
   appId: "1:481578859376:web:dd8bfbb8d30a2088c1adb5",
 };
-/* Exemple :
-export const firebaseConfig = {
-  apiKey: "AIza....",
-  authDomain: "belleav-xxxx.firebaseapp.com",
-  projectId: "belleav-xxxx",
-  storageBucket: "belleav-xxxx.firebasestorage.app",
-  messagingSenderId: "000000000000",
-  appId: "1:000000000000:web:xxxxxxxx"
-};
-*/
+// Boutique affichée. Se règle dans index.html : <html data-store="main">.
+// Un même site peut aussi montrer une autre boutique avec ?store=homme (créée depuis l'admin).
+export const STORE = globalThis.__BV_STORE || 'main';
+/** Emplacement Firestore : la boutique principale est à la racine, les autres sous boutiques/{id}. */
+export const colPath = (col) => (STORE === 'main' ? col : `boutiques/${STORE}/${col}`);
 
 export const CONFIG = {
-  // URL du catalogue publié. null = automatique : Firebase Storage "catalog/catalog.js" (publié depuis l'admin).
-  // Alternative sans Storage : 'data/catalog.json' (exporté depuis l'admin puis redéployé).
+  // Adresse forcée du catalogue. null = automatique : le fichier publié sur GitHub (data/…json),
+  // ou celui de Firebase Storage s'il est plus récent.
   catalogUrl: null,
   firebaseSdk: 'https://www.gstatic.com/firebasejs/10.12.2',
   pageSize: 24,

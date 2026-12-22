@@ -1,5 +1,5 @@
 // Écritures client vers Firebase : commandes + messages de contact (SDK chargé uniquement au moment de commander)
-import { firebaseConfig, CONFIG } from './config.js';
+import { firebaseConfig, CONFIG, colPath } from './config.js';
 import { readLS, writeLS } from './utils.js';
 
 let fbp = null;
@@ -12,6 +12,8 @@ function fb() {
   }
   return fbp;
 }
+/** Prépare le SDK dès l'arrivée sur la page commande : l'envoi est ensuite immédiat. */
+export const warmUp = () => { if (firebaseConfig) fb().catch(() => { fbp = null; }); };
 const demoCol = (c) => readLS('bv_db_' + c, {});
 const demoSave = (c, v) => writeLS('bv_db_' + c, v);
 
@@ -23,8 +25,8 @@ export async function placeOrder(order) {
     await new Promise((r) => setTimeout(r, 600));
     return order.id;
   }
-  const { fs, db } = await fb();
-  await fs.setDoc(fs.doc(db, 'orders', order.id), { ...order, createdAt: fs.serverTimestamp() });
+  const { fs, db } = await fb().catch((e) => { fbp = null; throw e; });
+  await fs.setDoc(fs.doc(db, colPath('orders'), order.id), { ...order, createdAt: fs.serverTimestamp() });
   return order.id;
 }
 
@@ -35,7 +37,7 @@ export async function getOrder(code) {
   if (!firebaseConfig) return demoCol('orders')[code] || null;
   const { fs, db } = await fb();
   try {
-    const snap = await fs.getDoc(fs.doc(db, 'orders', code));
+    const snap = await fs.getDoc(fs.doc(db, colPath('orders'), code));
     return snap.exists() ? snap.data() : null;
   } catch {
     return null;
@@ -52,5 +54,5 @@ export async function sendMessage(msg) {
     return;
   }
   const { fs, db } = await fb();
-  await fs.addDoc(fs.collection(db, 'messages'), { ...data, createdAt: fs.serverTimestamp() });
+  await fs.addDoc(fs.collection(db, colPath('messages')), { ...data, createdAt: fs.serverTimestamp() });
 }

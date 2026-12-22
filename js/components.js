@@ -1,8 +1,9 @@
 // Composants métier réutilisables : carte produit, bloc d'achat, panier, totaux
-import { esc, productImages, readLS } from './utils.js';
+import { esc, productImages, readLS, imageForColor } from './utils.js';
 import { feesFor } from './wilayas.js';
 import { I } from './icons.js';
-import { cat } from './catalog.js';
+import { cat, complements } from './catalog.js';
+import { flyToCart } from './motion.js';
 import { cart, wishlist } from './store.js';
 import { fmt, toast, go } from './ui.js';
 
@@ -29,7 +30,7 @@ export function card(p) {
       <span class="card-cat">${esc(cat.cats.get(p.category)?.name || '')}</span>
       <a href="${href(p)}" class="card-title">${esc(p.name)}</a>
       ${priceHtml(p)}
-      ${(p.colors || []).length > 1 ? `<div class="dots">${p.colors.slice(0, 5).map((c) => `<i style="background:${c.hex}" title="${esc(c.name)}"></i>`).join('')}${p.colors.length > 5 ? `<em>+${p.colors.length - 5}</em>` : ''}</div>` : ''}
+      ${(p.colors || []).length > 1 ? `<div class="dots">${p.colors.slice(0, 5).map((c, i) => (imageForColor(p, i) >= 0 ? `<button data-dot="${i}" style="--c:${c.hex}" title="${esc(c.name)}" aria-label="Voir en ${esc(c.name)}"></button>` : `<i style="background:${c.hex}" title="${esc(c.name)}"></i>`)).join('')}${p.colors.length > 5 ? `<em>+${p.colors.length - 5}</em>` : ''}</div>` : ''}
     </div>
   </article>`;
 }
@@ -39,9 +40,32 @@ export const grid = (list, cls = '') => `<div class="grid ${cls}">${list.map(car
 export function rail(title, list, link, sub = '') {
   if (!list.length) return '';
   return `<section class="section"><div class="container">
-    <div class="sec-head"><div><h2>${title}</h2>${sub ? `<p>${sub}</p>` : ''}</div>
+    <div class="sec-head" data-reveal><div><h2>${title}</h2>${sub ? `<p>${sub}</p>` : ''}</div>
       <div class="rail-ctrl">${link ? `<a href="${link}" class="link-more">Tout voir ${I.chevron}</a>` : ''}<button class="icon-btn round" data-rail="-1" aria-label="Précédent">${I.chevronL}</button><button class="icon-btn round" data-rail="1" aria-label="Suivant">${I.chevron}</button></div></div>
     <div class="rail">${list.map(card).join('')}</div></div></section>`;
+}
+
+/* ---------- Aide au choix de la taille (abayas 52 → 60) ----------
+   Une mauvaise taille est une cause classique de retour : on la calcule à partir de la stature. */
+const INCHES = [['52', 155], ['54', 160], ['56', 165], ['58', 170], ['60', 999]];
+const abayaSizes = (sizes) => sizes.filter((s) => INCHES.some(([l]) => l === s.label)).length >= 3;
+function sizeFinder(sizes) {
+  if (!abayaSizes(sizes)) return '';
+  return `<details class="finder"><summary>${I.ruler} Quelle taille me va ?</summary><div><label>Je mesure <b data-fh>1 m 63</b><input type="range" min="148" max="182" value="163" data-finder aria-label="Votre taille en centimètres"></label><p data-fres></p></div></details>`;
+}
+function bindFinder(box, sizes, pick) {
+  const r = box.querySelector('[data-finder]');
+  if (!r) return;
+  const run = () => {
+    const h = Number(r.value);
+    const label = INCHES.find(([, max]) => h <= max)[0];
+    const s = sizes.find((x) => x.label === label);
+    box.querySelector('[data-fh]').textContent = `1 m ${String(h - 100).padStart(2, '0')}`;
+    box.querySelector('[data-fres]').innerHTML = !s ? `Il vous faut du <b>${label}</b>, non proposé sur ce modèle.` : s.stock > 0 ? `Nous vous conseillons le <b>${label}</b> <button type="button" class="link" data-pick="${label}">Choisir cette taille</button>` : `Il vous faut du <b>${label}</b>, actuellement épuisé.`;
+  };
+  r.addEventListener('input', run);
+  box.addEventListener('click', (e) => { const b = e.target.closest('[data-pick]'); if (b) pick(b.dataset.pick); });
+  run();
 }
 
 /* ---------- Bloc d'achat (fiche produit + ajout rapide) ---------- */
@@ -52,7 +76,7 @@ export function buyBox(p) {
       <div class="swatches">${p.colors.map((c, i) => `<button class="sw ${i === 0 ? 'on' : ''}" data-color="${esc(c.name)}" data-i="${i}" style="--c:${c.hex}" title="${esc(c.name)}" aria-label="${esc(c.name)}"></button>`).join('')}</div></div>` : ''}
     ${sizes.length ? `<div class="opt"><div class="opt-label">Taille : <b data-sizename>${sizes.length === 1 ? esc(sizes[0].label) : 'choisissez'}</b><a href="#/page/guide-tailles" class="opt-link">${I.ruler} Guide des tailles</a></div>
       <div class="sizes">${sizes.map((s) => `<button class="sz ${sizes.length === 1 && s.stock > 0 ? 'on' : ''}" data-size="${esc(s.label)}" ${s.stock > 0 ? '' : 'disabled'} title="${s.stock > 0 ? '' : 'Épuisé'}">${esc(s.label)}</button>`).join('')}</div>
-      <div class="stock-note" data-stocknote></div></div>` : ''}
+      <div class="stock-note" data-stocknote></div>${sizeFinder(sizes)}</div>` : ''}
     <div class="buy-row">
       <div class="qty"><button data-q="-1" aria-label="Moins">${I.minus}</button><input type="number" value="1" min="1" data-qty aria-label="Quantité"><button data-q="1" aria-label="Plus">${I.plus}</button></div>
       <button class="btn btn-dark btn-grow" data-add ${p._stock ? '' : 'disabled'}>${I.bag} ${p._stock ? 'Ajouter au panier' : 'Épuisé'}</button>
@@ -74,9 +98,10 @@ export function bindBuyBox(root, p, { onColor, onAdded } = {}) {
   const refreshNote = () => {
     if (!note) return;
     const s = stockOf();
-    note.innerHTML = st.size ? (s <= 3 ? `<span class="warn">● Plus que ${s} en stock — commandez vite</span>` : `<span class="ok">● En stock, expédié sous 24 h</span>`) : '';
+    note.innerHTML = st.size ? (s <= 3 ? `<span class="warn">● Plus que ${s} en stock</span>` : `<span class="ok">● En stock</span>`) : '';
   };
   refreshNote();
+  bindFinder(box, sizes, (l) => box.querySelector(`[data-size="${l}"]`)?.click());
   box.addEventListener('click', (e) => {
     const sw = e.target.closest('[data-color]');
     if (sw) {
@@ -108,12 +133,19 @@ export function bindBuyBox(root, p, { onColor, onAdded } = {}) {
       if (left <= 0) return toast('Quantité maximale déjà dans votre panier', { type: 'err' });
       cart.add(p.id, st.size, st.color, Math.min(n, left), stockOf());
       if (n > left) toast(`Seulement ${left} article(s) ajouté(s) (stock limité)`, { type: 'err' });
-      onAdded?.();
-      if (add.hasAttribute('data-buynow')) go('/commande');
-      else toast('Ajouté au panier', { action: 'Voir le panier', href: '#/panier' });
+      if (add.hasAttribute('data-buynow')) { onAdded?.(); return go('/commande'); }
+      const img = box.closest('.qv')?.querySelector('.qv-img img') || visibleImage();
+      add.classList.add('added');
+      setTimeout(() => add.classList.remove('added'), 1400);
+      flyToCart(img).then(() => { onAdded?.(); window.dispatchEvent(new Event('bv-open-cart')); });
     }
   });
   qty.addEventListener('change', () => (qty.value = Math.max(1, Math.min(stockOf() || 1, Number(qty.value) || 1))));
+}
+
+function visibleImage() {
+  const t = document.querySelector('#gTrack');
+  return t ? t.children[Math.round(t.scrollLeft / (t.clientWidth || 1))] : null;
 }
 
 /* ---------- Panier ---------- */
@@ -125,7 +157,7 @@ export function cartLines() {
       const size = (p.sizes || []).find((s) => s.label === it.size);
       const max = size ? size.stock : p._stock;
       const ci = Math.max(0, (p.colors || []).findIndex((c) => c.name === it.color));
-      return { ...it, p, price: p.price, max, img: productImages(p)[p.images?.length ? 0 : ci] || productImages(p)[0], out: max <= 0 };
+      return { ...it, p, price: p.price, max, img: productImages(p)[Math.max(0, imageForColor(p, ci))] || productImages(p)[0], out: max <= 0 };
     })
     .filter(Boolean);
 }
@@ -191,11 +223,16 @@ export function bindLines(root) {
   });
 }
 
+function lookHtml(lines) {
+  const list = complements(lines.map((l) => l.productId));
+  return list.length ? `<div class="look"><h4>Complétez la tenue</h4>${list.map((p) => `<div class="look-it"><a href="${href(p)}" data-close><img src="${productImages(p)[0]}" alt="" loading="lazy"><span><b>${esc(p.name)}</b><small>${fmt(p.price)}</small></span></a><button class="btn btn-ghost btn-sm" data-quick="${p.id}">Ajouter</button></div>`).join('')}</div>` : '';
+}
+
 export function cartDrawerHtml() {
   const lines = cartLines();
   const t = totals({ lines });
   return `<div class="drawer-head"><h3>Mon panier <small>(${cart.count()})</small></h3><button class="icon-btn" data-close aria-label="Fermer">${I.close}</button></div>
-  ${lines.length ? `${freeBar(t)}<div class="drawer-body lines">${lines.map((l) => lineHtml(l, true)).join('')}</div>
+  ${lines.length ? `${freeBar(t)}<div class="drawer-body lines">${lines.map((l) => lineHtml(l, true)).join('')}${lookHtml(lines)}</div>
   <div class="drawer-foot"><div class="row"><span>Sous-total</span><b>${fmt(t.subtotal)}</b></div>${t.discount ? `<div class="row accent"><span>Réduction</span><b>-${fmt(t.discount)}</b></div>` : ''}
     <p class="muted small">Livraison calculée à l'étape suivante · Paiement à la livraison</p>
     <a href="#/commande" class="btn btn-dark btn-block" data-close>Commander · ${fmt(t.subtotal - t.discount)}</a>

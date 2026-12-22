@@ -1,14 +1,31 @@
 // Catalogue : chargé depuis le fichier publié par l'admin (Firebase Storage / Hosting).
 // Le client ne fait AUCUNE lecture Firestore pour afficher les produits.
-import { firebaseConfig, CONFIG } from './config.js';
+import { firebaseConfig, CONFIG, STORE } from './config.js';
 import { norm, readLS, writeLS, totalStock, discountPct } from './utils.js';
 
 const CACHE = 'bv_catalog_cache';
-export const cat = { data: null, products: [], byId: new Map(), bySlug: new Map(), cats: new Map(), settings: {} };
+export const cat = { data: null, products: [], byId: new Map(), bySlug: new Map(), cats: new Map(), settings: {}, site: {}, groups: [] };
+
+const DEFAULT_SITE = {
+  id: 'main', name: 'Soumi-Store', logo: ['Soumi', 'Store'], gender: 'f', prefix: 'BV',
+  groups: [
+    { id: 'femme', label: 'Femme' },
+    { id: 'enfant', label: 'Fillettes', title: 'Espace Fillettes', text: 'Des tenues douces et modestes de 2 à 12 ans, assorties à maman.' },
+  ],
+};
+/** Accord selon le public de la boutique : g('cliente', 'client') */
+export const g = (f, m) => (cat.site.gender === 'm' ? m : f);
+export const mainGroup = () => cat.groups[0].id;
+export const groupOf = (catId) => cat.cats.get(catId)?.group || mainGroup();
+export const catsOf = (gid) => [...cat.cats.values()].filter((c) => (c.group || mainGroup()) === gid);
+export const catLabel = (c) => c.name.replace(/^Fillettes\s*—\s*/, '');
 
 export function setCatalog(data) {
   cat.data = data;
   cat.settings = data.settings || {};
+  cat.site = { ...DEFAULT_SITE, ...(data.site || {}) };
+  cat.groups = cat.site.groups?.length ? cat.site.groups : DEFAULT_SITE.groups;
+  applyTheme(cat.site.theme);
   cat.cats = new Map((data.categories || []).map((c) => [c.id, c]));
   cat.products = (data.products || []).filter((p) => cat.cats.has(p.category)).map((p) => ({
     ...p,
@@ -19,6 +36,12 @@ export function setCatalog(data) {
   }));
   cat.byId = new Map(cat.products.map((p) => [p.id, p]));
   cat.bySlug = new Map(cat.products.map((p) => [p.slug || p.id, p]));
+}
+
+/** Couleurs de la boutique (choisies dans l'admin) : quelques variables suffisent, le reste en découle. */
+export function applyTheme(t) {
+  const st = document.documentElement.style;
+  for (const k of ['ink', 'accent', 'gold', 'bg']) if (/^#[0-9a-f]{6}$/i.test(t?.[k] || '')) st.setProperty('--' + k, t[k]); else st.removeProperty('--' + k);
 }
 
 function storageUrl(file) {
@@ -35,7 +58,7 @@ function loadScript(url) {
     s.onload = () => (window.__BELLEAV_CATALOG__ ? res(window.__BELLEAV_CATALOG__) : rej(new Error('catalogue vide')));
     s.onerror = () => rej(new Error('catalogue introuvable'));
     document.head.appendChild(s);
-    setTimeout(() => s.remove(), 5000);
+    setTimeout(() => { s.remove(); rej(new Error('catalogue trop lent')); }, 3000);
   });
 }
 
@@ -44,17 +67,22 @@ async function fetchFresh() {
     if (CONFIG.catalogUrl.endsWith('.js')) return loadScript(CONFIG.catalogUrl);
     return (await fetch(CONFIG.catalogUrl, { cache: 'no-cache' })).json();
   }
+  const name = STORE === 'main' ? 'catalog' : STORE;
+  const file = () => (window.__BV_FILE || fetch(`data/${name}.json`, { cache: 'no-cache' }).then((r) => (r.ok ? r.json() : null)).catch(() => null));
   if (!firebaseConfig) {
     const demo = readLS('bv_demo_catalog', null); // publié depuis l'admin en mode démo (même navigateur)
-    if (demo) return demo;
-    return (await fetch('data/catalog.json', { cache: 'no-cache' })).json();
+    const d = demo || (await file());
+    if (!d) throw new Error('catalogue introuvable');
+    return d;
   }
-  try {
-    return await loadScript(storageUrl('catalog.js'));
-  } catch (e) {
-    console.warn('[Soumi-Store] catalogue Storage indisponible, repli sur data/catalog.json', e);
-    return (await fetch('data/catalog.json', { cache: 'no-cache' })).json();
-  }
+  // Fichier du site d'abord (même serveur, le plus rapide). S'il a été publié par l'admin, il fait foi.
+  const local = await file();
+  if (local?.via === 'github') return local;
+  const remote = loadScript(storageUrl(name + '.js')).catch(() => null);
+  const r = await remote;
+  if (r && (!local || r.publishedAt >= local.publishedAt)) return r;
+  if (!local) throw new Error('catalogue introuvable');
+  return local;
 }
 
 /** Affiche immédiatement le cache, puis rafraîchit en arrière-plan. */
@@ -109,7 +137,7 @@ export function query(f = {}) {
     const cs = f.cat.split(',');
     list = list.filter((x) => cs.includes(x.p.category));
   }
-  if (f.group) list = list.filter((x) => (cat.cats.get(x.p.category)?.group || 'femme') === f.group);
+  if (f.group) list = list.filter((x) => groupOf(x.p.category) === f.group);
   if (f.size) {
     const ss = f.size.split(',');
     list = list.filter((x) => (x.p.sizes || []).some((s) => ss.includes(s.label) && s.stock > 0));
@@ -160,8 +188,39 @@ export function facets(products) {
 export function related(p, n = 8) {
   return cat.products
     .filter((x) => x.id !== p.id && x._stock > 0)
-    .map((x) => ({ x, s: (x.category === p.category ? 10 : 0) + (cat.cats.get(x.category)?.group === cat.cats.get(p.category)?.group ? 2 : 0) - Math.abs(x.price - p.price) / 2000 }))
+    .map((x) => ({ x, s: (x.category === p.category ? 10 : 0) + (groupOf(x.category) === groupOf(p.category) ? 2 : 0) - Math.abs(x.price - p.price) / 2000 }))
     .sort((a, b) => b.s - a.s)
     .slice(0, n)
     .map((o) => o.x);
+}
+
+/** « Pour vous » : classé d'après ce que la personne a regardé ou aimé, sur son appareil uniquement. */
+export function forYou(seen, liked, n = 12) {
+  const w = new Map(), col = new Map();
+  const add = (id, v) => {
+    const p = cat.byId.get(id);
+    if (!p) return;
+    w.set(p.category, (w.get(p.category) || 0) + v);
+    (p.colors || []).forEach((c) => col.set(c.name, (col.get(c.name) || 0) + v / 3));
+  };
+  seen.forEach((id, i) => add(id, 2 / (1 + i * 0.3)));
+  liked.forEach((id) => add(id, 3));
+  if (!w.size) return [];
+  const skip = new Set([...seen.slice(0, 6), ...liked]);
+  return cat.products
+    .filter((p) => p._stock > 0 && !skip.has(p.id))
+    .map((p) => ({ p, s: (w.get(p.category) || 0) * 2 + (p.colors || []).reduce((a, c) => a + (col.get(c.name) || 0), 0) + (p.featured ? 0.6 : 0) + Math.min(1, (p.sold || 0) / 100) }))
+    .filter((x) => x.s > 1).sort((a, b) => b.s - a.s).slice(0, n).map((x) => x.p);
+}
+
+/** Pièces qui complètent un panier : autres catégories du même rayon, petits prix d'abord. */
+export function complements(ids, n = 3) {
+  const inCart = ids.map((id) => cat.byId.get(id)).filter(Boolean);
+  if (!inCart.length) return [];
+  const cats = new Set(inCart.map((p) => p.category)), grs = new Set(inCart.map((p) => groupOf(p.category)));
+  const avg = inCart.reduce((a, p) => a + p.price, 0) / inCart.length;
+  return cat.products
+    .filter((p) => p._stock > 0 && !ids.includes(p.id) && !cats.has(p.category) && grs.has(groupOf(p.category)))
+    .map((p) => ({ p, s: (p.price <= avg * 0.7 ? 3 : 0) + Math.min(2, (p.sold || 0) / 60) + (p.featured ? 0.5 : 0) }))
+    .sort((a, b) => b.s - a.s).slice(0, n).map((x) => x.p);
 }
