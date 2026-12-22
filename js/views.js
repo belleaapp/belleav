@@ -1,14 +1,15 @@
 // Pages de la boutique
 import { $, $$, esc, debounce, productImages, norm, cleanPhone, phoneOk, genOrderCode, promoHash, writeLS, delLS, media, imageForColor, fmtDate } from './utils.js';
-import { WILAYAS, feesFor, wilayaName } from './wilayas.js';
+import { WILAYAS, feesFor, wilayaName, communesOf } from './wilayas.js';
+import { LEGAL_PAGES } from './legal.js';
 import { I } from './icons.js';
 import { cat, g, mainGroup, groupOf, catsOf, catLabel, query, facets, related, forYou, complements } from './catalog.js';
 import { calm, reveal, petals } from './motion.js';
 import { cart, wishlist, recent, customer, searches } from './store.js';
 import { fmt, toast, go, setParams, openModal } from './ui.js';
-import { card, grid, rail, priceHtml, buyBox, bindBuyBox, cartLines, totals, freeBar, lineHtml, bindLines, href, waLink, STATUS, getPromo } from './components.js';
+import { card, grid, rail, priceHtml, buyBox, bindBuyBox, cartLines, totals, freeBar, lineHtml, bindLines, href, waLink, hasWa, zones, STATUS, getPromo } from './components.js';
 import { placeOrder, getOrder, sendMessage, warmUp } from './orders.js';
-import { CONFIG } from './config.js';
+import { CONFIG, STORE } from './config.js';
 
 const view = () => $('#view');
 const shopName = () => cat.settings.storeName || cat.site.name;
@@ -34,7 +35,7 @@ function stageHtml(s, items) {
         <h1>${words(s.hero?.title || 'La nouvelle collection')}</h1>
         <p>${esc(s.hero?.subtitle || '')}</p>
         <div class="hero-cta"><a href="#/boutique?sort=nouveautes" class="btn btn-dark btn-lg">${esc(s.hero?.cta || 'Découvrir')}</a><a href="#/decouvrir" class="btn btn-line btn-lg">Faire défiler les modèles</a></div>
-        <ul class="hero-points"><li>${I.truck} 58 wilayas</li><li>${I.cash} Paiement à la livraison</li>${other ? `<li><a href="#/boutique?group=${other.id}">${esc(other.title || other.label)} ${I.chevron}</a></li>` : ''}</ul>
+        <ul class="hero-points"><li>${I.truck} ${zones()}</li><li>${I.cash} Paiement à la livraison</li>${other ? `<li><a href="#/boutique?group=${other.id}">${esc(other.title || other.label)} ${I.chevron}</a></li>` : ''}</ul>
       </div>
       <div class="stage-vis" id="stageVis">
         <div class="stage-arch"></div>
@@ -47,7 +48,8 @@ function stageHtml(s, items) {
 function bindStage(slides) {
   const st = $('#stage'), vis = $('#stageVis'), tag = $('#stageTag');
   const N = slides.length;
-  let cur = 0, timer = null, stopped = calm(), hover = false, seen = true;
+  // Au doigt, rien ne défile tout seul : on ne peut pas survoler pour arrêter. Un geste choisit le modèle.
+  let cur = 0, timer = null, stopped = calm() || matchMedia('(hover: none)').matches, hover = false, seen = true;
   const show = (i) => {
     cur = (i + N) % N;
     const x = slides[cur];
@@ -73,8 +75,8 @@ function bindStage(slides) {
   const drawPause = () => { pause?.classList.toggle('is-off', stopped); pause?.setAttribute('aria-label', stopped ? 'Reprendre' : 'Mettre en pause'); };
   pause?.addEventListener('click', () => { stopped = !stopped; drawPause(); plan(); });
   vis.addEventListener('click', (e) => {
-    const d = e.target.closest('[data-go]'); if (d) return show(Number(d.dataset.go));
-    const f = e.target.closest('.stage-f:not(.on)'); if (f) { e.preventDefault(); show(Number(f.dataset.s)); }
+    const d = e.target.closest('[data-go]'); if (d) { stopped = true; drawPause(); return show(Number(d.dataset.go)); }
+    const f = e.target.closest('.stage-f:not(.on)'); if (f) { e.preventDefault(); stopped = true; drawPause(); show(Number(f.dataset.s)); }
   });
   vis.addEventListener('pointerenter', (e) => { if (e.pointerType === 'mouse') { hover = true; plan(); } });
   vis.addEventListener('pointerleave', () => { hover = false; plan(); vis.style.setProperty('--px', 0); vis.style.setProperty('--py', 0); });
@@ -85,8 +87,10 @@ function bindStage(slides) {
     vis.style.setProperty('--py', ((e.clientY - r.top) / r.height - 0.5).toFixed(3));
   });
   let x0 = null;
-  vis.addEventListener('touchstart', (e) => { x0 = e.touches[0].clientX; }, { passive: true });
-  vis.addEventListener('touchend', (e) => { const d = e.changedTouches[0].clientX - x0; if (Math.abs(d) > 40) show(cur + (d < 0 ? 1 : -1)); }, { passive: true });
+  vis.addEventListener('touchstart', (e) => { x0 = e.touches[0].clientX; vis.classList.add('drag'); }, { passive: true });
+  vis.addEventListener('touchmove', (e) => { vis.style.setProperty('--px', ((e.touches[0].clientX - x0) / 32).toFixed(2)); }, { passive: true }); // la pièce suit le doigt
+  vis.addEventListener('touchcancel', () => { vis.classList.remove('drag'); vis.style.setProperty('--px', 0); }, { passive: true });
+  vis.addEventListener('touchend', (e) => { vis.classList.remove('drag'); vis.style.setProperty('--px', 0); const d = e.changedTouches[0].clientX - x0; if (Math.abs(d) > 40) show(cur + (d < 0 ? 1 : -1)); }, { passive: true });
   const io = new IntersectionObserver(([e]) => { seen = e.isIntersecting; plan(); });
   io.observe(st);
   document.addEventListener('visibilitychange', plan);
@@ -99,12 +103,16 @@ export function home() {
   const s = cat.settings;
   const main = mainGroup();
   const P = cat.products.filter((p) => p._stock > 0);
-  const news = [...P].sort((a, b) => b.createdAt - a.createdAt).slice(0, 12);
-  const best = [...P].sort((a, b) => (b.sold || 0) - (a.sold || 0)).slice(0, 12);
-  const feat = P.filter((p) => p.featured && groupOf(p.category) === main).slice(0, 8);
+  const feat = P.filter((p) => p.featured && groupOf(p.category) === main);
   const maxDisc = Math.max(0, ...P.map((p) => p._disc));
   const rec = recent.ids.map((id) => cat.byId.get(id)).filter(Boolean).slice(0, 8);
-  const mine = forYou(recent.ids, wishlist.ids);
+  // Chaque modèle n'apparaît qu'une fois : descendre dans la page montre toujours du nouveau
+  const shown = new Set();
+  const take = (l, n = 8, min = 4) => { const r = l.filter((p) => !shown.has(p.id)).slice(0, n); if (r.length < min) return []; r.forEach((p) => shown.add(p.id)); return r; };
+  const mine = take(forYou(recent.ids, wishlist.ids));
+  const news = take([...P].sort((a, b) => b.createdAt - a.createdAt), 8, 1);
+  const picks = take(feat);
+  const best = take(P.filter((p) => p.sold > 0).sort((a, b) => b.sold - a.sold));
   const lines = cartLines().filter((l) => !l.out);
   // Trois modèles par tuile : la catégorie se montre au lieu de se décrire
   const tile = (c) => {
@@ -123,19 +131,15 @@ export function home() {
     <div class="cats">${catsOf(main).map(tile).join('')}</div>
   </div></section>
 
-  ${mine.length >= 4 ? rail('Choisis pour vous', mine, null, "D'après les modèles que vous avez regardés") : ''}
+  ${mine.length ? rail('Choisis pour vous', mine, null, "D'après les modèles que vous avez regardés") : ''}
   ${rail('Nouveautés', news, '#/boutique?sort=nouveautes', 'Les dernières pièces arrivées en boutique')}
 
-  <section class="section"><div class="container"><a href="#/decouvrir" class="disc-band" data-reveal>
-    <div class="disc-fan" aria-hidden="true">${best.slice(0, 5).map((p, i) => `<img src="${productImages(p)[0]}" alt="" loading="lazy" style="--i:${i - 2}">`).join('')}</div>
-    <div><h2>Tous les modèles, un par un</h2><p>Faites défiler, aimez, changez la couleur, ajoutez au panier.</p><span class="btn btn-dark">Lancer la découverte ${I.chevron}</span></div></a></div></section>
-
-  ${feat.length ? `<section class="section"><div class="container"><div class="sec-head" data-reveal><div><h2>Coups de cœur</h2><p>Notre sélection du moment</p></div></div>${grid(feat)}</div></section>` : ''}
+  ${picks.length ? `<section class="section"><div class="container"><div class="sec-head" data-reveal><div><h2>Coups de cœur</h2><p>Notre sélection du moment</p></div></div>${grid(picks)}</div></section>` : ''}
 
   ${maxDisc ? `<section class="section"><div class="container"><a href="#/boutique?promo=1" class="promo-band" data-reveal><div><h2>Jusqu'à -${maxDisc}% sur une sélection</h2><p>Dans la limite des stocks disponibles</p></div><span class="btn btn-light">Voir les promos ${I.chevron}</span></a></div></section>` : ''}
 
   ${cat.groups.slice(1).map((gr) => {
-    const kids = P.filter((p) => groupOf(p.category) === gr.id).slice(0, 4);
+    const kids = take(P.filter((p) => groupOf(p.category) === gr.id), 4, 1);
     return kids.length ? `<section class="section"><div class="container"><div class="kids-space" data-reveal>
     <div class="kids-txt"><h2>${esc(gr.label)}</h2><p>${esc(gr.text || '')}</p>
       <div class="chips">${catsOf(gr.id).map((c) => `<a href="#/boutique?cat=${c.id}" class="chip">${esc(catLabel(c))}</a>`).join('')}</div>
@@ -143,16 +147,16 @@ export function home() {
     <div class="grid grid-4 kids-grid">${kids.map(card).join('')}</div></div></div></section>` : '';
   }).join('')}
 
-  ${rail('Meilleures ventes', best, '#/boutique?sort=populaires', `Les ${g('favorites de nos clientes', 'favoris de nos clients')}`)}
+  ${best.length ? rail('Meilleures ventes', best, '#/boutique?sort=populaires', `Les ${g('favorites de nos clientes', 'favoris de nos clients')}`) : ''}
 
   <section class="section"><div class="container"><div class="trust" data-reveal>
-    <div>${I.truck}<b>Livraison 58 wilayas</b><span>${esc(s.deliveryDelay || '24 à 72 h')}${s.freeShippingThreshold ? ` · offerte dès ${fmt(s.freeShippingThreshold)}` : ''}</span></div>
+    <div>${I.truck}<b>${zones()}</b><span>${esc(s.deliveryDelay || '24 à 72 h')}${s.freeShippingThreshold ? ` · offerte dès ${fmt(s.freeShippingThreshold)}` : ''}</span></div>
     <div>${I.cash}<b>Paiement à la livraison</b><span>Vous payez en espèces à réception</span></div>
     <div>${I.refresh}<b>Échange sous 7 jours</b><span><a href="#/page/retours">Voir les conditions</a></span></div>
-    <div>${I.whatsapp}<b>Conseil sur WhatsApp</b><span><a href="${waLink('Bonjour, je voudrais un conseil.')}" target="_blank" rel="noopener">Écrire maintenant</a></span></div>
+    ${hasWa() ? `<div>${I.whatsapp}<b>Conseil sur WhatsApp</b><span><a href="${waLink('Bonjour, je voudrais un conseil.')}" target="_blank" rel="noopener">Écrire maintenant</a></span></div>` : `<div>${I.mail}<b>Une question ?</b><span><a href="#/contact">Nous écrire</a></span></div>`}
   </div></div></section>
 
-  ${rec.length ? rail('Vus récemment', rec) : ''}`;
+  ${rec.length && !mine.length ? rail('Vus récemment', rec) : ''}`;
   return { destroy: slides.length ? bindStage(slides) : undefined };
 }
 
@@ -357,7 +361,9 @@ export function product(ctx) {
   const rel = related(p);
   const look = complements([p.id], 8);
   const rec = recent.ids.filter((id) => id !== p.id).map((id) => cat.byId.get(id)).filter(Boolean).slice(0, 8);
-  const eta = new Date(Date.now() + 3 * 864e5).toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' });
+
+  // Page de partage publiée par l'admin : WhatsApp et Facebook y lisent la photo et le prix
+  const share = cat.data.via === 'github' && p.images?.length ? new URL(`p/${STORE === 'main' ? '' : STORE + '-'}${p.slug}.html`, location.href).href : location.href;
 
   view().innerHTML = `<div class="container">
     ${crumbs([[c?.name || 'Boutique', `#/boutique?cat=${p.category}`], [p.name]])}
@@ -377,9 +383,9 @@ export function product(ctx) {
         ${p._disc ? `<p class="save">Vous économisez ${fmt(p.oldPrice - p.price)}</p>` : ''}
         ${buyBox(p)}
         <ul class="perks">
-          <li>${I.truck}<span>Livraison estimée <b>${eta}</b> · ${s.freeShippingThreshold ? `offerte dès ${fmt(s.freeShippingThreshold)}` : '58 wilayas'}</span></li>
+          <li>${I.truck}<span>Livraison <b>${esc(s.deliveryDelay || '24 à 72 h')}</b> après confirmation${s.freeShippingThreshold ? ` · offerte dès ${fmt(s.freeShippingThreshold)}` : ''}</span></li>
           <li>${I.cash}<span>Paiement <b>à la livraison</b> en espèces</span></li>
-          <li>${I.refresh}<span>Échange gratuit sous <b>7 jours</b></span></li>
+          <li>${I.refresh}<span>Échange sous <b>7 jours</b> · <a href="#/page/retours">conditions</a></span></li>
         </ul>
         <div class="acc">
           <details open><summary>Description</summary><div>${nl2p(p.description)}${p.sku ? `<p class="muted small">Réf. ${esc(p.sku)}</p>` : ''}</div></details>
@@ -388,8 +394,8 @@ export function product(ctx) {
           <details><summary>Guide des tailles</summary><div>${nl2p(s.pages?.['guide-tailles'])}</div></details>
         </div>
         <div class="share"><span>Partager :</span>
-          <a class="icon-btn round" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent(p.name + ' — ' + location.href)}" aria-label="WhatsApp">${I.whatsapp}</a>
-          <a class="icon-btn round" target="_blank" rel="noopener" href="https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(location.href)}" aria-label="Facebook">${I.fb}</a>
+          <a class="icon-btn round" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent(p.name + ' · ' + fmt(p.price) + ' ' + share)}" aria-label="WhatsApp">${I.whatsapp}</a>
+          <a class="icon-btn round" target="_blank" rel="noopener" href="https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(share)}" aria-label="Facebook">${I.fb}</a>
           <button class="icon-btn round" id="copyLink" aria-label="Copier le lien">${I.share}</button>
           <a class="btn btn-ghost btn-sm" target="_blank" rel="noopener" href="${waLink(`Bonjour, je suis ${g('intéressée', 'intéressé')} par « ${p.name} » (${fmt(p.price)}). ${location.href}`)}">${I.whatsapp} Une question ?</a>
         </div>
@@ -414,7 +420,7 @@ export function product(ctx) {
   });
   const info = $('.pdp');
   bindBuyBox(view(), p, { onColor: (i) => { const k = imageForColor(p, i); if (k >= 0 && k < imgs.length) goImg(k); info.style.setProperty('--tint', p.colors[i].hex); } });
-  $('#copyLink').addEventListener('click', async () => { try { await navigator.clipboard.writeText(location.href); toast('Lien copié'); } catch { toast('Copie impossible', { type: 'err' }); } });
+  $('#copyLink').addEventListener('click', async () => { try { await navigator.clipboard.writeText(share); toast('Lien copié'); } catch { toast('Copie impossible', { type: 'err' }); } });
   const sb = $('#stickyBuy');
   const addBtn = $('.buybox [data-add]');
   const io = new IntersectionObserver(([e]) => sb.classList.toggle('show', !e.isIntersecting && e.boundingClientRect.top < 0));
@@ -497,23 +503,20 @@ export function checkout() {
   <div class="checkout">
     <form id="coForm" novalidate class="card-box">
       <h2>Vos coordonnées</h2>
-      <div class="frow">
-        <label class="field"><span>Prénom *</span><input name="firstName" required autocomplete="given-name" value="${esc(saved.firstName || '')}"></label>
-        <label class="field"><span>Nom *</span><input name="lastName" required autocomplete="family-name" value="${esc(saved.lastName || '')}"></label>
-      </div>
+      <label class="field"><span>Prénom et nom *</span><input name="fullName" required maxlength="110" autocomplete="name" value="${esc(saved.fullName || [saved.firstName, saved.lastName].filter(Boolean).join(' '))}"></label>
       <label class="field"><span>Téléphone *</span><input name="phone" type="tel" inputmode="tel" required placeholder="05 / 06 / 07 XX XX XX XX" autocomplete="tel" value="${esc(saved.phone || '')}"><small>Nous vous appellerons pour confirmer la commande</small></label>
       <button type="button" class="link add-opt" data-opt="phone2" ${saved.phone2 ? 'hidden' : ''}>+ Ajouter un deuxième numéro</button>
       <label class="field" data-optf="phone2" ${saved.phone2 ? '' : 'hidden'}><span>Deuxième numéro <em>(facultatif)</em></span><input name="phone2" type="tel" inputmode="tel" value="${esc(saved.phone2 || '')}"></label>
       <h2>Livraison</h2>
       <div class="frow">
         <label class="field"><span>Wilaya *</span><select name="wilaya" required><option value="">Choisir…</option>${WILAYAS.filter((w) => feesFor(cat.settings, w.code).active !== false).map((w) => `<option value="${w.code}" ${Number(saved.wilaya) === w.code ? 'selected' : ''}>${String(w.code).padStart(2, '0')} - ${esc(w.name)}</option>`).join('')}</select></label>
-        <label class="field"><span>Commune *</span><input name="commune" required value="${esc(saved.commune || '')}"></label>
+        <label class="field"><span>Commune *</span><select name="commune" required disabled><option value="">Choisissez d'abord la wilaya</option></select></label>
       </div>
       <div class="dtypes" id="dtypes"></div>
       <label class="field" id="addrField"><span>Adresse complète *</span><input name="address" autocomplete="street-address" placeholder="Rue, quartier, n° de bâtiment…" value="${esc(saved.address || '')}"></label>
       <button type="button" class="link add-opt" data-opt="notes" ${saved.notes ? 'hidden' : ''}>+ Ajouter une note pour le livreur</button>
       <label class="field" data-optf="notes" ${saved.notes ? '' : 'hidden'}><span>Note pour le livreur <em>(facultatif)</em></span><textarea name="notes" rows="2" placeholder="Ex : appeler avant de passer, disponible l'après-midi…">${esc(saved.notes || '')}</textarea></label>
-      <label class="check"><input type="checkbox" name="remember" ${saved.firstName ? 'checked' : ''}><span>Mémoriser mes informations sur cet appareil</span></label>
+      <label class="check"><input type="checkbox" name="remember" ${saved.fullName || saved.firstName ? 'checked' : ''}><span>Mémoriser mes informations sur cet appareil</span></label>
       <div class="pay-box">${I.cash}<div><b>Paiement à la livraison</b><small>Vous payez en espèces au livreur à la réception de votre colis.</small></div></div>
     </form>
     <aside class="summary card-box" id="coSum"></aside>
@@ -521,6 +524,18 @@ export function checkout() {
 
   const form = $('#coForm');
   const state = { type: saved.type || 'home' };
+  // Communes : un fichier du site, chargé seulement ici. S'il manque, on revient à la saisie libre.
+  let communes = null, wantCommune = saved.commune || '';
+  const drawCommunes = () => {
+    const w = form.wilaya.value, old = form.commune, l = communes && w ? communesOf(communes, w) : [];
+    if (communes === false) {
+      if (old.tagName === 'SELECT') old.outerHTML = `<input name="commune" required maxlength="80" value="${esc(wantCommune)}">`;
+      return;
+    }
+    old.disabled = !l.length;
+    old.innerHTML = l.length ? `<option value="">Choisir…</option>${l.map((c) => `<option ${norm(c) === norm(wantCommune) ? 'selected' : ''}>${esc(c)}</option>`).join('')}` : `<option value="">${w ? 'Chargement…' : "Choisissez d'abord la wilaya"}</option>`;
+  };
+  fetch('data/communes.json').then((r) => (r.ok ? r.json() : Promise.reject())).then((d) => { communes = d; }).catch(() => { communes = false; }).finally(() => { if (form.isConnected) drawCommunes(); });
   const drawTypes = () => {
     const w = Number(form.wilaya.value);
     const f = w ? feesFor(cat.settings, w) : null;
@@ -542,7 +557,7 @@ export function checkout() {
       <div class="row"><span>Livraison ${state.type === 'desk' ? '(bureau)' : '(domicile)'}</span><b>${t.shipping == null ? '<span class="muted">Choisir la wilaya</span>' : t.shipping === 0 ? 'Offerte' : fmt(t.shipping)}</b></div>
       <div class="row total"><span>Total à payer</span><b>${fmt(t.total)}</b></div>
       <button class="btn btn-dark btn-block btn-lg" id="placeBtn" form="coForm">Confirmer la commande</button>
-      <p class="muted small center">${I.shield} En confirmant, vous acceptez d'être ${g('contactée', 'contacté')} pour la validation de votre commande.</p>`;
+      <p class="muted small center">${I.shield} En confirmant, vous acceptez nos <a href="#/page/conditions">conditions de vente</a>. Nous vous appelons avant l'envoi.</p>`;
     bindPromo($('#coSum'), drawSum);
     $('#placeBtn').addEventListener('click', (e) => { e.preventDefault(); submit(); });
     $('#payBar').innerHTML = `<div><small>${t.shipping == null ? 'Total hors livraison' : 'Total à payer'}</small><b>${fmt(t.total)}</b></div><button class="btn btn-dark btn-lg" id="payBtn">Confirmer</button>`;
@@ -550,12 +565,14 @@ export function checkout() {
   };
   form.addEventListener('change', (e) => {
     if (e.target.name === 'dtype') state.type = e.target.value;
+    if (e.target.name === 'commune') wantCommune = e.target.value;
+    if (e.target.name === 'wilaya') drawCommunes();
     if (e.target.name === 'wilaya' || e.target.name === 'dtype') { drawTypes(); drawSum(); }
   });
   form.addEventListener('input', (e) => {
     e.target.closest('.field')?.classList.remove('err');
     const { remember, dtype, ...d } = Object.fromEntries(new FormData(form));
-    try { sessionStorage.setItem('bv_draft', JSON.stringify({ ...d, type: state.type })); } catch {}
+    try { sessionStorage.setItem('bv_draft', JSON.stringify({ ...d, commune: d.commune || wantCommune, type: state.type })); } catch {}
   });
   // Le numéro est vérifié dès qu'on quitte le champ, pas à la fin
   form.addEventListener('focusout', (e) => {
@@ -580,15 +597,17 @@ export function checkout() {
     if (busy) return;
     const d = Object.fromEntries(new FormData(form));
     const errs = [];
-    const need = ['firstName', 'lastName', 'phone', 'wilaya', 'commune', ...(state.type === 'home' ? ['address'] : [])];
+    const need = ['fullName', 'phone', 'wilaya', 'commune', ...(state.type === 'home' ? ['address'] : [])];
     $$('.field', form).forEach((f) => f.classList.remove('err'));
     for (const k of need) if (!String(d[k] || '').trim()) errs.push(k);
+    const [first, ...rest] = String(d.fullName || '').trim().split(/\s+/), last = rest.join(' ');
+    if (first && !last) errs.unshift('fullName');
     if (d.phone && !phoneOk(d.phone)) errs.push('phone');
     if (d.phone2 && !phoneOk(d.phone2)) errs.push('phone2');
     if (errs.length) {
       errs.forEach((k) => form[k]?.closest('.field')?.classList.add('err'));
       form[errs[0]]?.focus();
-      return toast(errs.includes('phone') && d.phone ? 'Numéro de téléphone invalide (ex : 0550 12 34 56)' : 'Veuillez compléter les champs obligatoires', { type: 'err' });
+      return toast(errs[0] === 'fullName' && first ? 'Indiquez votre prénom et votre nom' : errs.includes('phone') && d.phone ? 'Numéro de téléphone invalide (ex : 0550 12 34 56)' : 'Veuillez compléter les champs obligatoires', { type: 'err' });
     }
     const lines = cartLines().filter((l) => !l.out);
     const promo = getPromo();
@@ -598,7 +617,7 @@ export function checkout() {
       status: 'nouvelle',
       source: 'site',
       customer: {
-        firstName: d.firstName.trim(), lastName: d.lastName.trim(), phone: cleanPhone(d.phone), phone2: d.phone2 ? cleanPhone(d.phone2) : '',
+        firstName: first.slice(0, 60), lastName: last.slice(0, 60), phone: cleanPhone(d.phone), phone2: d.phone2 ? cleanPhone(d.phone2) : '',
         wilaya: Number(d.wilaya), wilayaName: wilayaName(d.wilaya), commune: d.commune.trim(), address: state.type === 'home' ? d.address.trim() : '', notes: (d.notes || '').trim().slice(0, 500),
       },
       delivery: { type: state.type, price: t.shipping || 0 },
@@ -611,7 +630,7 @@ export function checkout() {
     btn.disabled = bar.disabled = true; btn.innerHTML = '<span class="spinner"></span> Envoi en cours…'; bar.innerHTML = '<span class="spinner"></span>';
     try {
       await placeOrder(order);
-      if (d.remember) customer.set({ firstName: d.firstName, lastName: d.lastName, phone: d.phone, phone2: d.phone2, wilaya: d.wilaya, commune: d.commune, address: d.address, type: state.type });
+      if (d.remember) customer.set({ fullName: d.fullName, phone: d.phone, phone2: d.phone2, wilaya: d.wilaya, commune: d.commune, address: d.address, type: state.type });
       else customer.set({});
       customer.addOrder({ id: order.id, total: order.total, at: Date.now(), phone: order.customer.phone });
       sessionStorage.setItem('bv_last_order', JSON.stringify(order));
@@ -621,7 +640,7 @@ export function checkout() {
       go('/merci/' + order.id);
     } catch (err) {
       console.error(err);
-      toast("La commande n'a pas pu être envoyée. Vérifiez votre connexion ou commandez sur WhatsApp.", { type: 'err', ms: 6000 });
+      toast("La commande n'a pas pu être envoyée. Vérifiez votre connexion puis réessayez : rien n'est perdu.", { type: 'err', ms: 6000 });
       btn.disabled = bar.disabled = false; btn.textContent = bar.textContent = 'Réessayer';
       busy = false;
     }
@@ -736,18 +755,22 @@ export function contact() {
     try {
       await sendMessage({ name: d.name.trim().slice(0, 100), phone: cleanPhone(d.phone), subject: d.subject, message: d.message.trim().slice(0, 2000) });
       f.reset(); toast('Message envoyé, nous vous répondrons rapidement !');
-    } catch { toast("Envoi impossible pour le moment. Contactez-nous sur WhatsApp.", { type: 'err' }); }
+    } catch { toast('Envoi impossible. Vérifiez votre connexion puis réessayez.', { type: 'err' }); }
     b.disabled = false;
   });
 }
 
-export const PAGES = { livraison: 'Livraison', retours: 'Retours & échanges', 'guide-tailles': 'Guide des tailles', 'a-propos': 'À propos', faq: 'Questions fréquentes' };
+export const PAGES = { livraison: 'Livraison', retours: 'Retours & échanges', 'guide-tailles': 'Guide des tailles', 'a-propos': 'À propos', faq: 'Questions fréquentes', conditions: 'Conditions de vente', confidentialite: 'Confidentialité', mentions: 'Mentions légales' };
+function mentions() {
+  const s = cat.settings, l = s.legal || {};
+  return [['Vendeur', l.name || shopName()], ['Registre du commerce', l.rc], ['Identifiant fiscal (NIF)', l.nif], ['Adresse', s.address], ['Téléphone', s.phone], ['E-mail', s.email]].filter(([, x]) => x).map(([k, x]) => `<p><b>${k}</b><br>${esc(x)}</p>`).join('');
+}
 export function page(ctx) {
   const id = ctx.m[1];
   if (!PAGES[id]) return notFound();
   title(PAGES[id]);
-  const txt = cat.settings.pages?.[id] || '';
-  const body = id === 'faq'
+  const txt = cat.settings.pages?.[id] || LEGAL_PAGES[id] || '';
+  const body = id === 'mentions' ? mentions() : id === 'faq'
     ? txt.split(/\n{2,}/).map((b) => { const [q, ...a] = b.split('\n'); return `<details class="faq"><summary>${esc(q)}</summary><p>${esc(a.join(' '))}</p></details>`; }).join('')
     : nl2p(txt);
   view().innerHTML = `<div class="container narrow">${crumbs([[PAGES[id]]])}<h1>${PAGES[id]}</h1><div class="prose card-box">${body || '<p class="muted">Contenu bientôt disponible.</p>'}</div>

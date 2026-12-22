@@ -1,6 +1,6 @@
 // Composants métier réutilisables : carte produit, bloc d'achat, panier, totaux
 import { esc, productImages, readLS, imageForColor } from './utils.js';
-import { feesFor } from './wilayas.js';
+import { WILAYAS, feesFor } from './wilayas.js';
 import { I } from './icons.js';
 import { cat, complements } from './catalog.js';
 import { flyToCart } from './motion.js';
@@ -68,6 +68,9 @@ function bindFinder(box, sizes, pick) {
   run();
 }
 
+const FIT = { petit: 'Taille petit : prenez une taille au-dessus.', normal: 'Taille normalement : prenez votre taille habituelle.', grand: 'Taille grand : prenez une taille en dessous.' };
+const fitNote = (p) => (FIT[p.fit] || p.model ? `<p class="fit">${[FIT[p.fit], p.model ? `Sur la photo : ${esc(p.model)}.` : ''].filter(Boolean).join(' ')}</p>` : '');
+
 /* ---------- Bloc d'achat (fiche produit + ajout rapide) ---------- */
 export function buyBox(p) {
   const sizes = p.sizes || [];
@@ -76,7 +79,7 @@ export function buyBox(p) {
       <div class="swatches">${p.colors.map((c, i) => `<button class="sw ${i === 0 ? 'on' : ''}" data-color="${esc(c.name)}" data-i="${i}" style="--c:${c.hex}" title="${esc(c.name)}" aria-label="${esc(c.name)}"></button>`).join('')}</div></div>` : ''}
     ${sizes.length ? `<div class="opt"><div class="opt-label">Taille : <b data-sizename>${sizes.length === 1 ? esc(sizes[0].label) : 'choisissez'}</b><a href="#/page/guide-tailles" class="opt-link">${I.ruler} Guide des tailles</a></div>
       <div class="sizes">${sizes.map((s) => `<button class="sz ${sizes.length === 1 && s.stock > 0 ? 'on' : ''}" data-size="${esc(s.label)}" ${s.stock > 0 ? '' : 'disabled'} title="${s.stock > 0 ? '' : 'Épuisé'}">${esc(s.label)}</button>`).join('')}</div>
-      <div class="stock-note" data-stocknote></div>${sizeFinder(sizes)}</div>` : ''}
+      <div class="stock-note" data-stocknote></div>${fitNote(p)}${sizeFinder(sizes)}</div>` : ''}
     <div class="buy-row">
       <div class="qty"><button data-q="-1" aria-label="Moins">${I.minus}</button><input type="number" value="1" min="1" data-qty aria-label="Quantité"><button data-q="1" aria-label="Plus">${I.plus}</button></div>
       <button class="btn btn-dark btn-grow" data-add ${p._stock ? '' : 'disabled'}>${I.bag} ${p._stock ? 'Ajouter au panier' : 'Épuisé'}</button>
@@ -240,7 +243,11 @@ export function cartDrawerHtml() {
     : `<div class="empty">${I.bag}<h4>Votre panier est vide</h4><p>Découvrez nos nouveautés et laissez-vous inspirer.</p><a href="#/boutique" class="btn btn-dark" data-close>Découvrir la boutique</a></div>`}`;
 }
 
+export const hasWa = () => !!String(cat.settings.whatsapp || '').trim();
+/** « Toutes les wilayas », ou le nombre réellement livré si certaines sont désactivées. */
+export const zones = () => { const n = WILAYAS.filter((w) => feesFor(cat.settings, w.code).active !== false).length; return n === WILAYAS.length ? 'Toutes les wilayas' : `${n} wilayas`; };
 export function waLink(text) {
+  if (!hasWa()) return '#/contact?wa'; // ces boutons sont masqués par le CSS
   const n = String(cat.settings.whatsapp || '').replace(/\D/g, '').replace(/^0/, '213');
   return `https://wa.me/${n}?text=${encodeURIComponent(text)}`;
 }

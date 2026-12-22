@@ -64,7 +64,7 @@ function buildChrome() {
   const hasPromo = cat.products.some((p) => p._disc && p._stock);
   if (s.announcement) {
     const parts = s.announcement.split('·').map((x) => x.trim()).filter(Boolean);
-    $('#announce').innerHTML = `<div class="announce-track">${[...parts, ...parts].map((p) => `<span>${esc(p)}</span>`).join('')}</div>`;
+    $('#announce').innerHTML = parts.map((p) => `<span>${esc(p)}</span>`).join('');
     $('#announce').hidden = false;
   }
   $('#mainNav').innerHTML = `<a href="#/decouvrir" class="nav-disc">Découvrir</a><a href="#/boutique?new=1">Nouveautés</a>${main.map((c) => `<a href="#/boutique?cat=${c.id}">${esc(c.name)}</a>`).join('')}${others.map((x) => `<a href="#/boutique?group=${x.id}" class="nav-kids">${esc(x.label)}</a>`).join('')}${hasPromo ? '<a href="#/boutique?promo=1" class="nav-promo">Promos</a>' : ''}`;
@@ -87,9 +87,9 @@ function buildChrome() {
         <div class="socials">${s.instagram ? `<a class="icon-btn round" href="${esc(s.instagram)}" target="_blank" rel="noopener" aria-label="Instagram">${I.insta}</a>` : ''}${s.facebook ? `<a class="icon-btn round" href="${esc(s.facebook)}" target="_blank" rel="noopener" aria-label="Facebook">${I.fb}</a>` : ''}${s.tiktok ? `<a class="icon-btn round" href="${esc(s.tiktok)}" target="_blank" rel="noopener" aria-label="TikTok">${I.tiktok}</a>` : ''}${s.whatsapp ? `<a class="icon-btn round" href="${waLink('Bonjour !')}" target="_blank" rel="noopener" aria-label="WhatsApp">${I.whatsapp}</a>` : ''}</div></div>
       <div><h4>Boutique</h4>${main.slice(0, 6).map((c) => `<a href="#/boutique?cat=${c.id}">${esc(c.name)}</a>`).join('')}${others.map((x) => `<a href="#/boutique?group=${x.id}">${esc(x.label)}</a>`).join('')}</div>
       <div><h4>Aide</h4><a href="#/suivi">Suivi de commande</a><a href="#/page/livraison">Livraison</a><a href="#/page/retours">Retours & échanges</a><a href="#/page/guide-tailles">Guide des tailles</a><a href="#/page/faq">FAQ</a></div>
-      <div><h4>${esc(name)}</h4><a href="#/page/a-propos">À propos</a><a href="#/contact">Contact</a>${s.phone ? `<a href="tel:${esc(s.phone.replace(/\s/g, ''))}">${esc(s.phone)}</a>` : ''}${s.email ? `<a href="mailto:${esc(s.email)}">${esc(s.email)}</a>` : ''}<button class="link install-btn" hidden>${I.download} Installer l'application</button></div>
+      <div><h4>${esc(name)}</h4><a href="#/page/a-propos">À propos</a><a href="#/contact">Contact</a><a href="#/page/conditions">Conditions de vente</a><a href="#/page/confidentialite">Confidentialité</a><a href="#/page/mentions">Mentions légales</a>${s.phone ? `<a href="tel:${esc(s.phone.replace(/\s/g, ''))}">${esc(s.phone)}</a>` : ''}${s.email ? `<a href="mailto:${esc(s.email)}">${esc(s.email)}</a>` : ''}<button class="link install-btn" hidden>${I.download} Installer l'application</button></div>
     </div>
-    <div class="foot-bottom"><span>© ${new Date().getFullYear()} ${esc(name)} — Tous droits réservés</span><span>${I.cash} Paiement à la livraison · ${I.truck} 58 wilayas</span></div>
+    <div class="foot-bottom"><span>© ${new Date().getFullYear()} ${esc(name)} — Tous droits réservés</span><span>${I.cash} Paiement à la livraison</span></div>
   </div>`;
   if (!firebaseConfig && !document.querySelector('.demo-flag')) document.body.insertAdjacentHTML('beforeend', '<div class="demo-flag" title="Firebase non configuré : catalogue local et commandes enregistrées dans ce navigateur">Mode démo</div>');
   updateBadges();

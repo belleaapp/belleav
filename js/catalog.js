@@ -20,9 +20,21 @@ export const groupOf = (catId) => cat.cats.get(catId)?.group || mainGroup();
 export const catsOf = (gid) => [...cat.cats.values()].filter((c) => (c.group || mainGroup()) === gid);
 export const catLabel = (c) => c.name.replace(/^Fillettes\s*—\s*/, '');
 
+/** Les coordonnées d'exemple ne doivent jamais s'afficher : elles mèneraient chez quelqu'un d'autre. */
+function cleanSettings(s = {}) {
+  const demo = { phone: /^0?550 ?00 ?00 ?00$/, whatsapp: /^0?550 ?00 ?00 ?00$/, email: /^contact@soumi-store\.dz$/, instagram: /instagram\.com\/soumistore\/?$/, facebook: /facebook\.com\/soumistore\/?$/ };
+  const o = { ...s, pages: { ...s.pages } };
+  for (const k in demo) if (demo[k].test(String(o[k] || '').trim())) o[k] = '';
+  // le pays est passé de 58 à 69 wilayas en 2026
+  const up = (t) => String(t || '').replace(/les 58 wilayas/g, 'toutes les wilayas');
+  o.announcement = up(o.announcement);
+  for (const k in o.pages) o.pages[k] = up(o.pages[k]);
+  return o;
+}
+
 export function setCatalog(data) {
   cat.data = data;
-  cat.settings = data.settings || {};
+  cat.settings = cleanSettings(data.settings);
   cat.site = { ...DEFAULT_SITE, ...(data.site || {}) };
   cat.groups = cat.site.groups?.length ? cat.site.groups : DEFAULT_SITE.groups;
   applyTheme(cat.site.theme);

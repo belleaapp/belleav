@@ -102,7 +102,7 @@ En mode démo, tout est stocké dans le navigateur. Les deux sites partagent les
 - **Tri** : pertinence, nouveautés, meilleures ventes, prix croissant/décroissant, plus fortes remises, A→Z ; chargement progressif
 - **Fiche produit** : galerie (swipe mobile, miniatures, zoom), couleurs, tailles avec stock (épuisé barré, « plus que 2 »), quantité, guide des tailles, date de livraison estimée, partage WhatsApp/Facebook, produits similaires, barre d'achat fixe sur mobile
 - Ajout rapide depuis les listes, **favoris**, panier latéral + page panier, barre « livraison offerte dès… », **codes promo**
-- **Commande en une page** : 58 wilayas, livraison domicile / stop desk avec tarifs par wilaya, validation du téléphone algérien, mémorisation des coordonnées, **paiement à la livraison**
+- **Commande en une page** : 69 wilayas, livraison domicile / stop desk avec tarifs par wilaya, validation du téléphone algérien, mémorisation des coordonnées, **paiement à la livraison**
 - Page de confirmation + bouton « Confirmer sur WhatsApp », **suivi de commande** avec frise chronologique, historique « Mes commandes » sur l'appareil
 - Contact (formulaire → admin), pages Livraison, Retours, Guide des tailles, FAQ, À propos
 - **Application installable** (PWA : icône, plein écran, raccourcis, fonctionnement hors-ligne de base), design responsive mobile d'abord, accessibilité clavier
@@ -117,7 +117,7 @@ En mode démo, tout est stocké dans le navigateur. Les deux sites partagent les
 - **Produits** : recherche, filtres (rupture, stock faible, promo, sans photo…), tri, pagination, activation en un clic, duplication, actions groupées (mettre en ligne, masquer, changer de catégorie, remise %, supprimer)
   - Éditeur : photos multiples (glisser-déposer, réordonner, photo principale, compression WebP automatique), couleurs (nuancier + couleurs personnalisées), tailles prédéfinies (S→XXL, 52→60, fillettes…) avec stock par taille, prix barré avec calcul de la remise, aperçu en direct, raccourci Ctrl+S
 - **Catégories** (espaces Femme / Fillettes, ordre du menu, image, visibilité), **clientes** (segments Fidèle / Régulière / Nouvelle / À risque, historique, export), **codes promo** (%, montant fixe, minimum d'achat, expiration, statistiques d'utilisation), **messages** (boîte de réception, réponse via WhatsApp)
-- **Paramètres** : infos de la boutique, réseaux sociaux, bandeau d'annonce, bannière d'accueil, **tarifs de livraison des 58 wilayas** (domicile / bureau / désactivation), seuil de livraison offerte, textes des pages, sauvegarde/restauration JSON, export du catalogue, import des données d'exemple, préférences (publication automatique, son)
+- **Paramètres** : infos de la boutique, réseaux sociaux, bandeau d'annonce, bannière d'accueil, **tarifs de livraison des 69 wilayas** (domicile / bureau / désactivation), seuil de livraison offerte, textes des pages, sauvegarde/restauration JSON, export du catalogue, import des données d'exemple, préférences (publication automatique, son)
 - Recherche globale (touche `/`), responsive (gestion possible depuis un téléphone)
 
 ---
@@ -147,3 +147,9 @@ La boutique est déjà une PWA installable (bouton « Installer l'application »
 **Lui donner son propre site** : copiez ce dépôt sous un autre nom, mettez `data-store="homme"` dans la première balise de `index.html`, adaptez le titre, la description, `manifest.webmanifest` et les icônes, activez Pages, puis indiquez l'adresse et le dépôt dans *Boutiques → Identité & couleurs → Adresse et dépôt GitHub*. La clé GitHub de l'admin doit aussi avoir accès à ce dépôt.
 
 Données : la boutique principale est à la racine de Firestore, les autres dans `boutiques/{identifiant}/…`.
+
+## 8. Wilayas, communes, partage
+- `js/wilayas.js` : 69 wilayas (loi 26-06 d'avril 2026). Les onze nouvelles reprennent le tarif de leur wilaya d'origine tant que vous ne les modifiez pas.
+- `data/communes.json` : 1 541 communes, tirées du paquet npm `geoalgeria` 3.0.0 (noms et codes sous licence MIT, © 2025-2026 Yasser's studio). Chargé seulement sur la page de commande.
+- `p/*.html` : créés par l'admin à chaque publication par GitHub, pour que les liens partagés montrent la photo et le prix.
+- `js/legal.js` : textes par défaut des conditions de vente et de la confidentialité. À faire relire avant de vendre.
