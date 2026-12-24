@@ -403,7 +403,7 @@ body.focus-mode .main-nav, body.focus-mode .bottom-nav, body.focus-mode .footer 
 .search-inline svg { width: 18px; color: var(--ink-3); flex: none; }
 .search-inline input { border: 0; outline: 0; background: none; width: 100%; }
 .toolbar { display: flex; align-items: center; gap: 12px; justify-content: space-between; margin-bottom: 12px; min-height: 40px; }
-.sort { display: flex; align-items: center; gap: 8px; font-size: 13.5px; color: var(--ink-2); margin-inline-start: auto; min-width: 0; }
+.sort { display: flex; align-items: center; gap: 8px; font-size: 13.5px; color: var(--ink-2); margin-inline-start: auto; min-width: 0; white-space: nowrap; }
 .sort select { min-width: 0; text-overflow: ellipsis; }
 .sort select { height: 40px; border: 1px solid var(--line); border-radius: 999px; padding: 0 34px 0 14px; background: var(--surface) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%232b2024' stroke-width='2'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") no-repeat right 14px center; appearance: none; color: var(--ink); cursor: pointer; }
 .active-filters { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 16px; }
@@ -827,7 +827,7 @@ body:not(.ready) .footer { visibility: hidden; }
   .g-track { aspect-ratio: auto; height: min(125vw, 46svh); gap: 8px; padding: 0 20px; scroll-padding: 0 20px; }
   .g-track img { flex: none; width: auto; aspect-ratio: 3/4; max-width: 100%; border-radius: var(--r); scroll-snap-align: center; }
   .g-track img:only-child { margin: 0 auto; }
-  .g-main .badges { inset-inline-start: 28px; }
+  .pdp .g-main .badges { left: 28px; right: auto; } /* la galerie va de gauche à droite, même en arabe */
   .g-thumbs { order: 2; flex-direction: row; overflow-x: auto; scrollbar-width: none; padding: 0 20px; gap: 8px; }
   .g-thumbs[hidden] { display: none; }
   .g-thumbs button { flex: 0 0 48px; }
