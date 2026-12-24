@@ -641,6 +641,7 @@ body.focus-mode .main-nav, body.focus-mode .bottom-nav, body.focus-mode .footer 
 #trackRes { margin-top: 20px; }
 .loading { text-align: center; padding: 30px; color: var(--ink-2); }
 .track-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; margin-bottom: 18px; }
+.track-now { display: flex; gap: 10px; align-items: center; background: var(--soft, #f6efe9); padding: 12px 14px; border-radius: 12px; } .track-now svg { width: 22px; flex: none; } .track-now b, .track-now small { display: block; }
 .track-top h3 { margin: 0; font-family: ui-monospace, Menlo, monospace; font-size: 20px; }
 .status { font-size: 12.5px; font-weight: 500; padding: 5px 12px; border-radius: 999px; background: var(--soft); white-space: nowrap; }
 .st-nouvelle { background: #eef1fb; color: #3c55a5; }

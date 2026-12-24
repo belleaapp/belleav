@@ -4,7 +4,7 @@ export const CUT = [['ample', 'Ample'], ['droite', 'Droite'], ['ajustee', 'Ajust
 export const LENGTH = [['sol', 'Jusqu\'au sol'], ['cheville', 'Aux chevilles'], ['mollet', 'Mi-mollet'], ['genou', 'Aux genoux'], ['hanches', 'Aux hanches']];
 export const OCCASIONS = [['quotidien', 'Quotidien'], ['etudes', 'Études & travail'], ['priere', 'Prière'], ['fete', 'Aïd & fêtes'], ['mariage', 'Mariage & soirée'], ['sport', 'Sport']];
 // Tissus reconnus dans le champ « Matière » : le filtre se remplit tout seul.
-export const FABRICS = [['crepe', 'Crêpe'], ['jersey', 'Jersey'], ['nidha', 'Nidha', 'nida'], ['mousseline', 'Mousseline'], ['satin', 'Satin & soie', 'soie'], ['coton', 'Coton'], ['lin', 'Lin'], ['viscose', 'Viscose'], ['velours', 'Velours'], ['laine', 'Laine', 'maille'], ['jean', 'Jean', 'denim']];
+export const FABRICS = [['crepe', 'Crêpe'], ['jersey', 'Jersey'], ['nidha', 'Nidha', 'nida'], ['mousseline', 'Mousseline'], ['satin', 'Satin & soie', 'soie'], ['coton', 'Coton'], ['lin', 'Lin'], ['viscose', 'Viscose'], ['velours', 'Velours'], ['laine', 'Laine', 'maille'], ['jean', 'Jean', 'denim'], ['cuir', 'Cuir & simili', 'simili'], ['daim', 'Daim']];
 // Types de chaussures et d'accessoires : [clé, nom, mots reconnus dans le nom du produit, dessin affiché sans photo]
 export const TYPES = {
   shoe: [['ballerines', 'Ballerines', 'ballerine|babies', 'flat'], ['baskets', 'Baskets', 'basket|sneaker|tennis|running', 'sneaker'], ['sandales', 'Sandales', 'sandale|nu pied|tong', 'sandal'], ['mules', 'Mules & claquettes', 'mule|claquette|sabot|babouche', 'mule'], ['mocassins', 'Mocassins', 'mocassin|derby|richelieu', 'loafer'], ['escarpins', 'Escarpins', 'escarpin|talon', 'heel'], ['bottines', 'Bottines & bottes', 'bottine|botte|boots', 'boot']],
@@ -17,7 +17,7 @@ export function kindOf(p) {
   const t = p.type && Object.keys(TYPES).find((k) => TYPES[k].some((x) => x[0] === p.type));
   if (t) return t;
   const c = String(p.category || '');
-  return /chauss|soulier|basket|sandal|shoe|bott/.test(c) ? 'shoe' : /access|sacs?\b|bijou|ceinture/.test(c) ? 'acc' : 'wear';
+  return /chauss|soulier|basket|sneaker|sandal|shoe|bott|ballerin|mocassin|escarpin|claquette/.test(c) ? 'shoe' : /access|sacs?\b|bijou|ceinture|epingle|broche/.test(c) ? 'acc' : 'wear';
 }
 /** Le type choisi dans l'admin, sinon celui que dit le nom : « Ballerines à nœud » → ballerines. */
 export function typeOf(p) {

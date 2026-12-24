@@ -19,7 +19,9 @@ const DEFAULT_SITE = {
 export const g = (f, m) => (cat.site.gender === 'm' ? m : f);
 export const mainGroup = () => cat.groups[0].id;
 export const groupOf = (catId) => cat.cats.get(catId)?.group || mainGroup();
-export const catsOf = (gid) => [...cat.cats.values()].filter((c) => (c.group || mainGroup()) === gid);
+/** Catégories qui ont au moins un produit : une catégorie vide ne se montre pas. */
+export const catsUsed = () => { const used = new Set(cat.products.map((p) => p.category)); return [...cat.cats.values()].filter((c) => used.has(c.id)); };
+export const catsOf = (gid) => catsUsed().filter((c) => (c.group || mainGroup()) === gid);
 export const catLabel = (c) => c.name.replace(/^Fillettes\s*—\s*/, '');
 
 /** Les coordonnées d'exemple ne doivent jamais s'afficher : elles mèneraient chez quelqu'un d'autre. */

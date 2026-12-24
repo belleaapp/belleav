@@ -3,7 +3,7 @@ import { $, $$, esc, debounce, productImages, media, imageForColor, fmtDate, thu
 import { FABRICS, OPACITY, CUT, LENGTH, OCCASIONS, TYPES, HEEL, labelOf } from './attrs.js';
 import { tr } from './i18n.js';
 import { I } from './icons.js';
-import { cat, g, mainGroup, groupOf, catsOf, catLabel, query, facets, related, forYou, complements, closest, isPointure } from './catalog.js';
+import { cat, g, mainGroup, groupOf, catsOf, catsUsed, catLabel, query, facets, related, forYou, complements, closest, isPointure } from './catalog.js';
 import { calm, reveal } from './motion.js';
 import { wishlist, recent, searches } from './store.js';
 import { fmt, toast, setParams, openModal, openSheet, closeSheet, currency } from './ui.js';
@@ -207,7 +207,7 @@ export function discover(ctx) {
 /* =========================== BOUTIQUE =========================== */
 const SORTS = [['pertinence', 'Pertinence'], ['nouveautes', 'Nouveautés'], ['populaires', 'Meilleures ventes'], ['prix-asc', 'Prix croissant'], ['prix-desc', 'Prix décroissant'], ['remises', 'Plus fortes remises'], ['avis', 'Mieux notés'], ['az', 'Nom A → Z']];
 
-const ATTRS = [['type', 'Type', [...TYPES.shoe, ...TYPES.acc]], ['heel', 'Talon', HEEL], ['occ', 'Occasion', OCCASIONS], ['fab', 'Tissu', FABRICS], ['opa', 'Opacité', OPACITY], ['cut', 'Coupe', CUT], ['len', 'Longueur', LENGTH]];
+const ATTRS = [['type', 'Type', [...TYPES.shoe, ...TYPES.acc]], ['heel', 'Talon', HEEL], ['occ', 'Occasion', OCCASIONS], ['fab', 'Matière', FABRICS], ['opa', 'Opacité', OPACITY], ['cut', 'Coupe', CUT], ['len', 'Longueur', LENGTH]];
 const sizeName = (k) => (isPointure(k) ? k.slice(1) : k);
 const MULTI = ['size', 'color', ...ATTRS.map((x) => x[0])];
 export function shop(ctx) {
@@ -252,7 +252,7 @@ export function shop(ctx) {
     const sel = (k, v) => (f[k] || '').split(',').includes(v);
     // Sous-catégories avec une photo : « Baskets », « Sandales », « Sacs »…
     const types = c ? [...TYPES.shoe, ...TYPES.acc].map(([k, l]) => [k, l, base.find((p) => p._type === k && p._stock > 0) || base.find((p) => p._type === k)]).filter((x) => x[2]) : [];
-    const groupCats = f.group ? catsOf(f.group) : [...cat.cats.values()];
+    const groupCats = f.group ? catsOf(f.group) : catsUsed();
     $('#shopHead').innerHTML = `${crumbs([['Boutique', f.cat || f.q || f.group ? '#/boutique' : null], ...(c || f.q || f.group ? [[c ? c.name : f.q ? 'Recherche' : gr?.label || '']] : [])])}
       <h1>${h}</h1>${c?.description ? `<p class="muted">${esc(c.description)}</p>` : ''}
       <div class="chips scroll">${!f.group ? `<a href="#/boutique${f.q ? '?q=' + encodeURIComponent(f.q) : ''}" class="chip ${!f.cat ? 'on' : ''}">Tout</a>` : `<a href="#/boutique?group=${esc(f.group)}" class="chip ${!f.cat ? 'on' : ''}">Tout ${esc(gr?.label || '')}</a>`}${groupCats.map((x) => `<button class="chip ${f.cat === x.id ? 'on' : ''}" data-chipcat="${x.id}">${esc(x.name)}</button>`).join('')}</div>

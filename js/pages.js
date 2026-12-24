@@ -331,6 +331,8 @@ export function wishlistPage(ctx) {
 }
 
 /* =========================== SUIVI =========================== */
+/* Ce que le transporteur vient de dire du colis. « En retour » n'est pas montré : la boutique appelle d'abord. */
+const PARCEL = { prep: 'Colis enregistré chez le transporteur', way: 'Colis en route', desk: 'Colis arrivé au bureau, vous pouvez le retirer', try: "Le livreur n'a pas pu vous remettre le colis : gardez votre téléphone près de vous" };
 export function track(ctx) {
   title('Suivi de commande');
   const code = ctx.m[1] ? decodeURIComponent(ctx.m[1]) : '';
@@ -363,6 +365,7 @@ export function track(ctx) {
       <div class="track-top"><div><small class="muted">Commande</small><h3>${esc(o.id)}</h3><small class="muted">${fmtDate(o.createdAt)}</small></div><span class="status st-${o.status}">${STATUS[o.status]?.label || o.status}</span></div>
       ${bad ? `<p class="warn">${STATUS[o.status].desc}</p>` : `<ol class="timeline">${flow.map((s, i) => `<li class="${i <= idx ? 'done' : ''} ${i === idx ? 'cur' : ''}"><i>${i <= idx ? I.check : ''}</i><div><b>${STATUS[s].label}</b><small>${i === idx ? STATUS[s].desc : hist[s] ? fmtDate(hist[s]) : ''}</small></div></li>`).join('')}</ol>`}
       ${o.trackingNumber ? `<p>N° de suivi transporteur : <b>${esc(o.trackingNumber)}</b>${o.carrier ? ' (' + esc(o.carrier) + ')' : ''}</p>` : ''}
+      ${!bad && PARCEL[o.parcel?.state] ? `<p class="track-now">${I.truck}<span><b>${PARCEL[o.parcel.state]}</b>${o.parcel.at ? `<small>${fmtDate(o.parcel.at)}</small>` : ''}</span></p>` : ''}
       <div class="mini-lines">${o.items.map((i) => `<div class="mini"><span><b>${i.qty} × ${esc(cat.byId.get(i.productId)?.name || i.name)}</b><small>${[i.color, i.size].filter(Boolean).map(esc).join(' · ')}</small></span><em>${fmt(i.price * i.qty)}</em></div>`).join('')}</div>
       <div class="row total"><span>Total</span><b>${fmt(o.total)}</b></div>
       ${o.status === 'livree' ? `<a class="btn btn-dark btn-block mt" href="#/avis/${encodeURIComponent(o.id)}">${I.star} Donner mon avis</a>` : ''}</div>`;
