@@ -7,7 +7,7 @@ import { flyToCart } from './motion.js';
 import { cart, wishlist, place } from './store.js';
 import { fmt, toast, go } from './ui.js';
 import { lang } from './i18n.js';
-import { OPACITY, CUT, LENGTH, OCCASIONS, labelOf } from './attrs.js';
+import { OPACITY, CUT, LENGTH, OCCASIONS, TYPES, HEEL, footMax, labelOf } from './attrs.js';
 
 export const href = (p) => `#/produit/${encodeURIComponent(p.slug || p.id)}`;
 
@@ -59,38 +59,60 @@ export function rail(title, list, link, sub = '') {
    Une mauvaise taille est une cause classique de retour : on la calcule à partir de la stature. */
 const INCHES = [['52', 155], ['54', 160], ['56', 165], ['58', 170], ['60', 999]];
 const abayaSizes = (sizes) => sizes.filter((s) => INCHES.some(([l]) => l === s.label)).length >= 3;
-function sizeFinder(sizes) {
+const isShoe = (p) => p._kind === 'shoe';
+/** Pointures proposées, avec la longueur de pied qui va avec. */
+const points = (sizes) => sizes.map((s) => [s, parseFloat(s.label)]).filter(([, n]) => n >= 16 && n <= 50).sort((a, b) => a[1] - b[1]);
+export const cm = (n) => n.toFixed(1).replace('.', ',') + ' cm';
+export function shoeGuide(list) {
+  return `<p>Posez le pied sur une feuille, talon contre un mur. Marquez le bout de l'orteil le plus long, puis mesurez. Prenez le pied le plus long des deux.</p>
+    <table class="points"><thead><tr><th>Pointure</th><th>Longueur du pied</th></tr></thead><tbody>${list.map((n) => `<tr><td>${String(n).replace('.', ',')}</td><td>jusqu'à ${cm(footMax(n))}</td></tr>`).join('')}</tbody></table>
+    <p class="muted small">Repère calculé avec 1 cm d'aisance. Entre deux pointures, prenez la plus grande.</p>`;
+}
+function sizeFinder(sizes, p) {
+  if (p && isShoe(p)) {
+    const l = points(sizes); if (l.length < 2) return '';
+    const min = footMax(l[0][1]) - 0.8, max = footMax(l[l.length - 1][1]) + 0.4;
+    return `<details class="finder"><summary>${I.ruler} Quelle pointure me va ?</summary><div><p>Posez le pied sur une feuille, talon contre un mur, et mesurez jusqu'au bout de l'orteil le plus long.</p><label>Mon pied mesure <b data-fh></b><input type="range" min="${min.toFixed(1)}" max="${max.toFixed(1)}" step="0.1" value="${(footMax(l[Math.floor(l.length / 2)][1]) - 0.3).toFixed(1)}" data-finder="foot" aria-label="Longueur de votre pied en centimètres"></label><p data-fres></p></div></details>`;
+  }
   if (!abayaSizes(sizes)) return '';
   return `<details class="finder"><summary>${I.ruler} Quelle taille me va ?</summary><div><label>Je mesure <b data-fh>1 m 63</b><input type="range" min="148" max="182" value="163" data-finder aria-label="Votre taille en centimètres"></label><p data-fres></p></div></details>`;
 }
 function bindFinder(box, sizes, pick) {
   const r = box.querySelector('[data-finder]');
   if (!r) return;
-  const run = () => {
+  const say = (label, s) => (!s ? `Il vous faut du <b>${label}</b>, non proposé sur ce modèle.` : s.stock > 0 ? `Nous vous conseillons le <b>${label}</b> <button type="button" class="link" data-pick="${esc(label)}">${r.dataset.finder === 'foot' ? 'Choisir cette pointure' : 'Choisir cette taille'}</button>` : `Il vous faut du <b>${label}</b>, actuellement épuisé.`);
+  const foot = () => {
+    const v = Number(r.value), l = points(sizes), hit = l.find(([, n]) => v <= footMax(n) + 0.01);
+    box.querySelector('[data-fh]').textContent = cm(v);
+    box.querySelector('[data-fres]').innerHTML = hit ? say(hit[0].label, hit[0]) : `Il vous faut plus grand que le <b>${esc(l[l.length - 1][0].label)}</b>, non proposé sur ce modèle.`;
+  };
+  const run = r.dataset.finder === 'foot' ? foot : () => {
     const h = Number(r.value);
     const label = INCHES.find(([, max]) => h <= max)[0];
     const s = sizes.find((x) => x.label === label);
     box.querySelector('[data-fh]').textContent = `1 m ${String(h - 100).padStart(2, '0')}`;
-    box.querySelector('[data-fres]').innerHTML = !s ? `Il vous faut du <b>${label}</b>, non proposé sur ce modèle.` : s.stock > 0 ? `Nous vous conseillons le <b>${label}</b> <button type="button" class="link" data-pick="${label}">Choisir cette taille</button>` : `Il vous faut du <b>${label}</b>, actuellement épuisé.`;
+    box.querySelector('[data-fres]').innerHTML = say(label, s);
   };
   r.addEventListener('input', run);
   box.addEventListener('click', (e) => { const b = e.target.closest('[data-pick]'); if (b) pick(b.dataset.pick); });
   run();
 }
 
+const FIT_SHOE = { petit: 'Chausse petit : prenez une pointure au-dessus.', normal: 'Chausse normalement : prenez votre pointure habituelle.', grand: 'Chausse grand : prenez une pointure en dessous.' };
 const FIT = { petit: 'Taille petit : prenez une taille au-dessus.', normal: 'Taille normalement : prenez votre taille habituelle.', grand: 'Taille grand : prenez une taille en dessous.' };
-const fitNote = (p) => (FIT[p.fit] || p.model ? `<p class="fit">${[FIT[p.fit], p.model ? `Sur la photo : ${esc(p.model)}.` : ''].filter(Boolean).join(' ')}</p>` : '');
+const fitNote = (p) => (FIT[p.fit] || p.model ? `<p class="fit">${[(isShoe(p) ? FIT_SHOE : FIT)[p.fit], p.model ? `Sur la photo : ${esc(p.model)}.` : ''].filter(Boolean).join(' ')}</p>` : '');
 
 /** Ce que l'avis des autres dit de la taille, quand il y en a assez. */
 const fitVotes = (p) => {
   const r = p._rate; if (!r || r.fits < 3) return '';
   const [k, n] = Object.entries(r.fit).sort((a, b) => b[1] - a[1])[0];
-  return `<p class="fit"><b>${Math.round((n / r.fits) * 100)} %</b> <span>${{ petit: 'trouvent que ce modèle taille petit', normal: 'trouvent la taille habituelle juste', grand: 'trouvent que ce modèle taille grand' }[k]}</span></p>`;
+  return `<p class="fit"><b>${Math.round((n / r.fits) * 100)} %</b> <span>${{ petit: isShoe(p) ? 'trouvent que ce modèle chausse petit' : 'trouvent que ce modèle taille petit', normal: isShoe(p) ? 'trouvent la pointure habituelle juste' : 'trouvent la taille habituelle juste', grand: isShoe(p) ? 'trouvent que ce modèle chausse grand' : 'trouvent que ce modèle taille grand' }[k]}</span></p>`;
 };
 
 /** Couvrance, coupe, tissu : les questions qu'on se pose avant d'acheter un vêtement modeste. */
 export function factsHtml(p) {
-  const f = [['Matière', p.material && p.material !== '—' ? esc(p.material) : ''], ['Opacité', labelOf(OPACITY, p.opacity)], ['Coupe', labelOf(CUT, p.cut)], ['Longueur', labelOf(LENGTH, p.length)],
+  const t = labelOf(TYPES[p._kind] || [], p._type);
+  const f = [['Type', t ? `<a href="#/boutique?cat=${p.category}&type=${p._type}">${t}</a>` : ''], ['Talon', labelOf(HEEL, p.heel)], ['Matière', p.material && p.material !== '—' ? esc(p.material) : ''], ['Opacité', labelOf(OPACITY, p.opacity)], ['Coupe', labelOf(CUT, p.cut)], ['Longueur', labelOf(LENGTH, p.length)],
     ['Occasions', (p.occasions || []).map((o) => `<a href="#/boutique?occ=${o}">${labelOf(OCCASIONS, o)}</a>`).join('')]].filter(([, v]) => v);
   return f.length > 1 ? `<dl class="facts">${f.map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join('')}</dl>` : '';
 }
@@ -115,13 +137,13 @@ export function fillShip(box) {
 
 /* ---------- Bloc d'achat (fiche produit + ajout rapide) ---------- */
 export function buyBox(p) {
-  const sizes = p.sizes || [];
+  const sizes = p.sizes || [], shoe = isShoe(p), one = sizes.length === 1 && !/\d/.test(sizes[0].label);
   return `<div class="buybox" data-pid="${p.id}">
     ${(p.colors || []).length ? `<div class="opt"><div class="opt-label">Couleur : <b data-colorname>${esc(p.colors[0].name)}</b></div>
       <div class="swatches">${p.colors.map((c, i) => `<button class="sw ${i === 0 ? 'on' : ''}" data-color="${esc(c.name)}" data-i="${i}" style="--c:${c.hex}" title="${esc(c.name)}" aria-label="${esc(c.name)}" aria-pressed="${i === 0}"></button>`).join('')}</div></div>` : ''}
-    ${sizes.length ? `<div class="opt"><div class="opt-label">Taille : <b data-sizename>${sizes.length === 1 ? esc(sizes[0].label) : 'choisissez'}</b><a href="#/page/guide-tailles" class="opt-link">${I.ruler} Guide des tailles</a></div>
-      <div class="sizes">${sizes.map((s) => `<button class="sz ${sizes.length === 1 && s.stock > 0 ? 'on' : ''}" data-size="${esc(s.label)}" ${s.stock > 0 ? '' : 'disabled title="Épuisé"'}>${esc(s.label)}</button>`).join('')}</div>
-      <div class="stock-note" data-stocknote role="status"></div>${fitNote(p)}${fitVotes(p)}${sizeFinder(sizes)}</div>` : ''}
+    ${sizes.length ? `<div class="opt"><div class="opt-label">${shoe ? 'Pointure :' : 'Taille :'} <b data-sizename>${sizes.length === 1 ? esc(sizes[0].label) : 'choisissez'}</b>${one ? '' : `<a href="#/page/guide-tailles" class="opt-link">${I.ruler} ${shoe ? 'Guide des pointures' : 'Guide des tailles'}</a>`}</div>
+      <div class="sizes" ${one ? 'hidden' : ''}>${sizes.map((s) => `<button class="sz ${sizes.length === 1 && s.stock > 0 ? 'on' : ''}" data-size="${esc(s.label)}" ${s.stock > 0 ? '' : 'disabled title="Épuisé"'}>${esc(s.label)}</button>`).join('')}</div>
+      <div class="stock-note" data-stocknote role="status"></div>${fitNote(p)}${fitVotes(p)}${sizeFinder(sizes, p)}</div>` : ''}
     <div class="buy-row">
       <div class="qty"><button data-q="-1" aria-label="Moins">${I.minus}</button><input type="number" value="1" min="1" data-qty aria-label="Quantité"><button data-q="1" aria-label="Plus">${I.plus}</button></div>
       <button class="btn btn-dark btn-grow" data-add ${p._stock ? '' : 'disabled'}>${I.bag} ${p._stock ? 'Ajouter au panier' : 'Épuisé'}</button>
@@ -136,8 +158,8 @@ export function buyBox(p) {
 function backHtml(p) {
   const out = (p.sizes || []).filter((s) => !(s.stock > 0));
   if (!out.length) return '';
-  return `<details class="notify" ${p._stock ? '' : 'open'}><summary>${p._stock ? 'Votre taille est épuisée ?' : 'Me prévenir du retour en stock'}</summary>
-    <form novalidate>${out.length > 1 ? `<label class="field"><span>Taille</span><select name="size">${out.map((s) => `<option value="${esc(s.label)}">${esc(s.label)}</option>`).join('')}</select></label>` : `<input type="hidden" name="size" value="${esc(out[0].label)}">`}
+  return `<details class="notify" ${p._stock ? '' : 'open'}><summary>${p._stock ? (isShoe(p) ? 'Votre pointure est épuisée ?' : 'Votre taille est épuisée ?') : 'Me prévenir du retour en stock'}</summary>
+    <form novalidate>${out.length > 1 ? `<label class="field"><span>${isShoe(p) ? 'Pointure' : 'Taille'}</span><select name="size">${out.map((s) => `<option value="${esc(s.label)}">${esc(s.label)}</option>`).join('')}</select></label>` : `<input type="hidden" name="size" value="${esc(out[0].label)}">`}
       <label class="field"><span>Téléphone</span><input name="phone" type="tel" inputmode="tel" autocomplete="tel" placeholder="05 / 06 / 07 XX XX XX XX" value="${esc(readLS('bv_customer', {}).phone || '')}"></label>
       <button class="btn btn-ghost">Prévenez-moi</button></form></details>`;
 }
@@ -195,7 +217,7 @@ export function bindBuyBox(root, p, { onColor, onAdded } = {}) {
       if (sizes.length && !st.size) {
         const el = box.querySelector('.sizes');
         el.classList.remove('shake'); void el.offsetWidth; el.classList.add('shake');
-        toast('Veuillez choisir une taille', { type: 'err' });
+        toast(isShoe(p) ? 'Veuillez choisir une pointure' : 'Veuillez choisir une taille', { type: 'err' });
         return;
       }
       const n = Math.max(1, Number(qty.value) || 1);

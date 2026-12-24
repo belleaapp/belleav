@@ -9,9 +9,9 @@ import { cat, query } from './catalog.js';
 import { reveal, petals } from './motion.js';
 import { cart, wishlist, customer, place } from './store.js';
 import { fmt, toast, go } from './ui.js';
-import { grid, rail, cartLines, totals, freeBar, lineHtml, bindLines, waLink, STATUS, getPromo, shipHtml, wilayaOptions, etaHtml } from './components.js';
+import { grid, rail, cartLines, totals, freeBar, lineHtml, bindLines, waLink, STATUS, getPromo, shipHtml, wilayaOptions, etaHtml, shoeGuide } from './components.js';
 import { placeOrder, getOrder, sendMessage, warmUp } from './orders.js';
-import { view, shopName, title, nl2p, crumbs, FITS, notFound } from './views.js';
+import { view, shopName, title, nl2p, crumbs, fitsOf, notFound } from './views.js';
 
 /** Formulaire d'avis, ouvert depuis le suivi d'une commande livrée ou le lien envoyé par la boutique. */
 export function reviewPage(ctx) {
@@ -31,7 +31,7 @@ export function reviewPage(ctx) {
     const items = o.items.filter((i, k, a) => a.findIndex((x) => x.productId === i.productId) === k);
     $('#rvBox').innerHTML = `<p class="muted">Votre prénom et votre avis apparaîtront sur la fiche du produit, après lecture par la boutique.</p>${items.map((i) => { const p = cat.byId.get(i.productId); return `<form class="card-box rv" data-p="${esc(i.productId)}" data-s="${esc(i.size || '')}" novalidate>${done.has(code + i.productId) ? doneHtml : `<div class="mini">${p ? `<span class="mini-img"><img src="${thumb(productImages(p)[0])}" alt=""></span>` : ''}<span><b>${esc(p?.name || i.name)}</b><small>${[i.color, i.size].filter(Boolean).map((x) => `<span>${esc(x)}</span>`).join(' · ')}</small></span></div>
       <fieldset class="rv-stars"><legend>Votre note</legend>${[5, 4, 3, 2, 1].map((n) => `<input type="radio" name="r" value="${n}" id="r${i.productId}${n}"><label for="r${i.productId}${n}" title="${n} sur 5">${I.star}</label>`).join('')}</fieldset>
-      <fieldset class="rv-fit"><legend>La taille</legend>${FITS.map(([k, l]) => `<label class="chip"><input type="radio" name="f" value="${k}">${l}</label>`).join('')}</fieldset>
+      <fieldset class="rv-fit"><legend>${p?._kind === 'shoe' ? 'La pointure' : 'La taille'}</legend>${fitsOf(p).map(([k, l]) => `<label class="chip"><input type="radio" name="f" value="${k}">${l}</label>`).join('')}</fieldset>
       <label class="field"><span>Un mot sur le tissu, la coupe… <em>(facultatif)</em></span><textarea name="t" rows="3" maxlength="600"></textarea></label><button class="btn btn-dark">Envoyer mon avis</button>`}</form>`; }).join('')}`;
     $$('.rv').forEach((r) => r.addEventListener('submit', async (ev) => {
       ev.preventDefault();
@@ -417,7 +417,7 @@ export function page(ctx) {
   const txt = (lang === 'ar' && cat.settings.ar?.pages?.[id]) || cat.settings.pages?.[id] || LEGAL_PAGES[id] || '';
   const body = id === 'mentions' ? mentions() : id === 'faq'
     ? txt.split(/\n{2,}/).map((b) => { const [q, ...a] = b.split('\n'); return `<details class="faq"><summary>${esc(q)}</summary><p>${esc(a.join(' '))}</p></details>`; }).join('')
-    : nl2p(txt);
+    : nl2p(txt) + (id === 'guide-tailles' && cat.products.some((p) => p._kind === 'shoe') && !/pointure|chaussure|حذاء|أحذية/i.test(txt) ? `<h2>Chaussures</h2>${shoeGuide([36, 37, 38, 39, 40, 41])}` : '');
   view().innerHTML = `<div class="container narrow">${crumbs([[PAGES[id]]])}<h1>${PAGES[id]}</h1><div class="prose card-box">${body || '<p class="muted">Contenu bientôt disponible.</p>'}</div>
   <div class="page-links">${Object.entries(PAGES).filter(([k]) => k !== id).map(([k, l]) => `<a href="#/page/${k}" class="chip">${l}</a>`).join('')}<a href="#/contact" class="chip">Contact</a></div></div>`;
 }

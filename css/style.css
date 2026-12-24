@@ -262,7 +262,7 @@ body.focus-mode .main-nav, body.focus-mode .bottom-nav, body.focus-mode .footer 
 .sec-head.center { justify-content: center; text-align: center; }
 .rail-ctrl { display: flex; align-items: center; gap: 8px; }
 .rail-ctrl .link-more { margin-inline-end: 10px; }
-.cats { display: grid; grid-template-columns: repeat(6, 1fr); gap: 16px; }
+.cats { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 16px; }
 .cat-tile { position: relative; border-radius: var(--r); overflow: hidden; aspect-ratio: 3/4; background: var(--soft); }
 .cat-tile img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; transition: transform .8s var(--ease); }
 /* Un passage des modèles à l'arrivée à l'écran, puis à chaque survol. Jamais en boucle. */
@@ -390,6 +390,13 @@ body.focus-mode .main-nav, body.focus-mode .bottom-nav, body.focus-mode .footer 
 .fgroup summary::after { content: '−'; color: var(--ink-3); }
 .fgroup:not([open]) summary::after { content: '+'; }
 .fgroup:not([open]) summary { margin: 0; }
+.types { display: flex; align-items: flex-start; gap: 14px; overflow-x: auto; scrollbar-width: none; padding: 6px 0 10px; }
+.types::-webkit-scrollbar { display: none; }
+.type { flex: none; width: 84px; font-size: 12.5px; line-height: 1.25; text-align: center; color: var(--ink-2); }
+.type img { width: 76px; height: 76px; margin: 0 auto 6px; border-radius: 50%; object-fit: cover; border: 2px solid transparent; outline: 1px solid var(--line); background: var(--soft); transition: .2s; }
+.type.on { color: var(--ink); font-weight: 500; } .type.on img { outline: 2px solid var(--ink); }
+.points { width: 100%; max-width: 340px; border-collapse: collapse; margin: 10px 0; font-size: 14px; }
+.points th, .points td { text-align: start; padding: 7px 0; border-bottom: 1px solid var(--line); } .points th { font-weight: 500; }
 .fsizes { display: flex; flex-wrap: wrap; gap: 6px; padding-top: 4px; }
 .fcolors { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; }
 .fcolor { display: flex; align-items: center; gap: 8px; font-size: 13px; padding: 5px 6px; border-radius: 8px; text-align: start; }
@@ -779,6 +786,12 @@ body:not(.ready) .footer { visibility: hidden; }
 /* ---------- Responsive ---------- */
 @media (max-width: 1180px) {
   .cats { grid-template-columns: repeat(3, 1fr); }
+  /* Dernière ligne incomplète : la dernière tuile s'élargit et montre ses modèles côte à côte */
+  .cat-tile:last-child:nth-child(3n + 1) { grid-column: span 3; aspect-ratio: 9 / 4; }
+  .cat-tile:last-child:nth-child(3n + 2) { grid-column: span 2; aspect-ratio: 6 / 4; }
+  .cat-tile:last-child:nth-child(3n + 1).n3 img, .cat-tile:last-child:nth-child(3n + 2):not(.n1) img { opacity: 1; animation: none; inset: 0 auto; inset-inline-start: calc(var(--i, 0) * var(--w)); width: var(--w); }
+  .cat-tile:last-child:nth-child(3n + 1) { --w: 33.4%; } .cat-tile:last-child:nth-child(3n + 2) { --w: 50%; }
+  .cat-tile:last-child img:nth-child(2) { --i: 1; } .cat-tile:last-child img:nth-child(3) { --i: 2; }
   .rail { grid-auto-columns: calc((100% - 40px) / 3); }
   .main-nav { justify-content: flex-start; }
 }

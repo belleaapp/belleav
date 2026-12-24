@@ -1,13 +1,13 @@
 // Pages de la boutique
 import { $, $$, esc, debounce, productImages, media, imageForColor, fmtDate, thumb } from './utils.js';
-import { FABRICS, OPACITY, CUT, LENGTH, OCCASIONS, labelOf } from './attrs.js';
+import { FABRICS, OPACITY, CUT, LENGTH, OCCASIONS, TYPES, HEEL, labelOf } from './attrs.js';
 import { tr } from './i18n.js';
 import { I } from './icons.js';
-import { cat, g, mainGroup, groupOf, catsOf, catLabel, query, facets, related, forYou, complements, closest } from './catalog.js';
+import { cat, g, mainGroup, groupOf, catsOf, catLabel, query, facets, related, forYou, complements, closest, isPointure } from './catalog.js';
 import { calm, reveal } from './motion.js';
 import { wishlist, recent, searches } from './store.js';
 import { fmt, toast, setParams, openModal, openSheet, closeSheet, currency } from './ui.js';
-import { card, grid, rail, priceHtml, buyBox, bindBuyBox, cartLines, totals, href, waLink, hasWa, zones, pic, stars, rateHtml, factsHtml, shipHtml, slideAt, etaHtml } from './components.js';
+import { card, grid, rail, priceHtml, buyBox, bindBuyBox, cartLines, totals, href, waLink, hasWa, zones, pic, stars, rateHtml, factsHtml, shipHtml, slideAt, etaHtml, shoeGuide } from './components.js';
 import { CONFIG, STORE } from './config.js';
 
 export const view = () => $('#view');
@@ -207,7 +207,8 @@ export function discover(ctx) {
 /* =========================== BOUTIQUE =========================== */
 const SORTS = [['pertinence', 'Pertinence'], ['nouveautes', 'Nouveautés'], ['populaires', 'Meilleures ventes'], ['prix-asc', 'Prix croissant'], ['prix-desc', 'Prix décroissant'], ['remises', 'Plus fortes remises'], ['avis', 'Mieux notés'], ['az', 'Nom A → Z']];
 
-const ATTRS = [['occ', 'Occasion', OCCASIONS], ['fab', 'Tissu', FABRICS], ['opa', 'Opacité', OPACITY], ['cut', 'Coupe', CUT], ['len', 'Longueur', LENGTH]];
+const ATTRS = [['type', 'Type', [...TYPES.shoe, ...TYPES.acc]], ['heel', 'Talon', HEEL], ['occ', 'Occasion', OCCASIONS], ['fab', 'Tissu', FABRICS], ['opa', 'Opacité', OPACITY], ['cut', 'Coupe', CUT], ['len', 'Longueur', LENGTH]];
+const sizeName = (k) => (isPointure(k) ? k.slice(1) : k);
 const MULTI = ['size', 'color', ...ATTRS.map((x) => x[0])];
 export function shop(ctx) {
   let shown = Math.max(CONFIG.pageSize, ctx.back?.n || 0);
@@ -248,21 +249,27 @@ export function shop(ctx) {
     const gr = f.group ? cat.groups.find((x) => x.id === f.group) : null;
     const h = f.q ? `Résultats pour « ${esc(f.q)} »` : c ? esc(c.name) : gr ? esc(gr.title || gr.label) : f.promo ? 'Promotions' : f.new ? 'Nouveautés' : 'Toute la boutique';
     title(f.q ? `Recherche : ${f.q}` : c ? c.name : 'Boutique');
+    const sel = (k, v) => (f[k] || '').split(',').includes(v);
+    // Sous-catégories avec une photo : « Baskets », « Sandales », « Sacs »…
+    const types = c ? [...TYPES.shoe, ...TYPES.acc].map(([k, l]) => [k, l, base.find((p) => p._type === k && p._stock > 0) || base.find((p) => p._type === k)]).filter((x) => x[2]) : [];
     const groupCats = f.group ? catsOf(f.group) : [...cat.cats.values()];
     $('#shopHead').innerHTML = `${crumbs([['Boutique', f.cat || f.q || f.group ? '#/boutique' : null], ...(c || f.q || f.group ? [[c ? c.name : f.q ? 'Recherche' : gr?.label || '']] : [])])}
       <h1>${h}</h1>${c?.description ? `<p class="muted">${esc(c.description)}</p>` : ''}
-      <div class="chips scroll">${!f.group ? `<a href="#/boutique${f.q ? '?q=' + encodeURIComponent(f.q) : ''}" class="chip ${!f.cat ? 'on' : ''}">Tout</a>` : `<a href="#/boutique?group=${esc(f.group)}" class="chip ${!f.cat ? 'on' : ''}">Tout ${esc(gr?.label || '')}</a>`}${groupCats.map((x) => `<button class="chip ${f.cat === x.id ? 'on' : ''}" data-chipcat="${x.id}">${esc(x.name)}</button>`).join('')}</div>`;
+      <div class="chips scroll">${!f.group ? `<a href="#/boutique${f.q ? '?q=' + encodeURIComponent(f.q) : ''}" class="chip ${!f.cat ? 'on' : ''}">Tout</a>` : `<a href="#/boutique?group=${esc(f.group)}" class="chip ${!f.cat ? 'on' : ''}">Tout ${esc(gr?.label || '')}</a>`}${groupCats.map((x) => `<button class="chip ${f.cat === x.id ? 'on' : ''}" data-chipcat="${x.id}">${esc(x.name)}</button>`).join('')}</div>
+      ${types.length > 1 ? `<div class="types" role="group" aria-label="Type">${types.map(([k, l, p]) => `<button class="type ${sel('type', k) ? 'on' : ''}" data-ftype="${k}" aria-pressed="${sel('type', k)}"><img src="${thumb(productImages(p)[0])}" alt="" loading="lazy"><span>${l}</span></button>`).join('')}</div>` : ''}`;
+
+    // La puce active reste visible : « Chaussures » est loin à droite sur un téléphone
+    document.querySelectorAll('#shopHead .scroll, #shopHead .types').forEach((b) => { const on = b.querySelector('.on')?.getBoundingClientRect(), r = b.getBoundingClientRect(); if (on) b.scrollLeft += on.left + on.width / 2 - r.left - r.width / 2; });
 
     const nF = [...MULTI, 'min', 'max', 'promo', 'stock', 'new'].reduce((a, k) => a + (f[k] ? (MULTI.includes(k) ? f[k].split(',').length : 1) : 0), 0) + (f.cat ? f.cat.split(',').length : 0);
     $('#fcount').textContent = nF ? nF : '';
-    const sel = (k, v) => (f[k] || '').split(',').includes(v);
     $('#filters').innerHTML = `<div class="filters-head only-mobile"><h3>Filtres</h3><button class="icon-btn" data-closef aria-label="Fermer">${I.close}</button></div>
       <div class="filters-body">
       <div class="fgroup"><label class="search-inline">${I.search}<input type="search" id="shopQ" aria-label="Rechercher un article" placeholder="Rechercher un article…" value="${esc(f.q || '')}"></label></div>
       <details class="fgroup" open><summary>Catégories</summary>${groupCats.map((x) => `<label class="check"><input type="checkbox" data-fcat="${x.id}" ${sel('cat', x.id) ? 'checked' : ''}><span>${esc(x.name)}</span><em>${allFc.cats.get(x.id) || 0}</em></label>`).join('')}</details>
-      ${fc.sizes.length ? `<details class="fgroup" open><summary>Tailles</summary><div class="fsizes">${fc.sizes.map((s) => `<button class="sz sm ${sel('size', s) ? 'on' : ''}" data-fsize="${esc(s)}" aria-pressed="${sel('size', s)}">${esc(s)}</button>`).join('')}</div></details>` : ''}
+      ${[['Tailles', fc.sizes], ['Pointures', fc.points]].map(([t, l]) => (l.length ? `<details class="fgroup" ${t === 'Tailles' || !fc.sizes.length || l.some((s) => sel('size', s)) ? 'open' : ''}><summary>${t}</summary><div class="fsizes">${l.map((s) => `<button class="sz sm ${sel('size', s) ? 'on' : ''}" data-fsize="${esc(s)}" aria-pressed="${sel('size', s)}">${esc(sizeName(s))}</button>`).join('')}</div></details>` : '')).join('')}
       ${fc.colors.length ? `<details class="fgroup" open><summary>Couleurs</summary><div class="fcolors">${fc.colors.map(([n, hex]) => `<button class="fcolor ${sel('color', n) ? 'on' : ''}" data-fcolor="${esc(n)}" aria-pressed="${sel('color', n)}"><i style="background:${hex}"></i><span>${esc(n)}</span></button>`).join('')}</div></details>` : ''}
-      ${ATTRS.map(([k, l, list]) => { const m = fc.attr[k]; return m.size > 1 || f[k] ? `<details class="fgroup" ${k === 'occ' || f[k] ? 'open' : ''}><summary>${l}</summary>${list.filter(([v]) => m.has(v) || sel(k, v)).map(([v, t]) => `<label class="check"><input type="checkbox" data-fattr="${k}" value="${v}" ${sel(k, v) ? 'checked' : ''}><span>${t}</span><em>${m.get(v) || 0}</em></label>`).join('')}</details>` : ''; }).join('')}
+      ${ATTRS.map(([k, l, list]) => { const m = fc.attr[k]; return m.size > 1 || f[k] ? `<details class="fgroup" ${k === 'occ' || f[k] || (c && ['type', 'heel'].includes(k)) ? 'open' : ''}><summary>${l}</summary>${list.filter(([v]) => m.has(v) || sel(k, v)).map(([v, t]) => `<label class="check"><input type="checkbox" data-fattr="${k}" value="${v}" ${sel(k, v) ? 'checked' : ''}><span>${t}</span><em>${m.get(v) || 0}</em></label>`).join('')}</details>` : ''; }).join('')}
       <details class="fgroup" open><summary>Prix (${currency})</summary>
         <div class="price-range"><input type="number" inputmode="numeric" id="pmin" aria-label="Prix minimum" placeholder="${fc.min}" value="${esc(f.min || '')}" min="0"><span>—</span><input type="number" inputmode="numeric" id="pmax" aria-label="Prix maximum" placeholder="${fc.max}" value="${esc(f.max || '')}" min="0"></div>
         <div class="chips small">${[[0, 2000], [2000, 5000], [5000, 8000], [8000, 0]].map(([a, b]) => `<button class="chip ${String(f.min || '') === String(a || '') && String(f.max || '') === String(b || '') ? 'on' : ''}" data-prange="${a}-${b}">${b ? (a ? `${a / 1000}k – ${b / 1000}k` : `< ${b / 1000}k`) : `> ${a / 1000}k`}</button>`).join('')}</div></details>
@@ -276,7 +283,7 @@ export function shop(ctx) {
     const pills = [];
     if (f.q) pills.push(['q', null, `« ${f.q} »`]);
     (f.cat || '').split(',').filter(Boolean).forEach((v) => pills.push(['cat', v, cat.cats.get(v)?.name || v]));
-    (f.size || '').split(',').filter(Boolean).forEach((v) => pills.push(['size', v, 'Taille ' + v]));
+    (f.size || '').split(',').filter(Boolean).forEach((v) => pills.push(['size', v, (isPointure(v) ? 'Pointure ' : 'Taille ') + sizeName(v)]));
     (f.color || '').split(',').filter(Boolean).forEach((v) => pills.push(['color', v, v]));
     ATTRS.forEach(([k, , list]) => (f[k] || '').split(',').filter(Boolean).forEach((v) => pills.push([k, v, labelOf(list, v) || v])));
     if (f.min || f.max) pills.push(['price', null, f.max ? `${f.min || 0} – ${f.max} ${currency}` : `Dès ${f.min} ${currency}`]);
@@ -325,6 +332,7 @@ export function shop(ctx) {
     const t = e.target;
     const cc = t.closest('[data-chipcat]');
     if (cc) return upd({ cat: ctx.params.cat === cc.dataset.chipcat ? '' : cc.dataset.chipcat });
+    const ty = t.closest('[data-ftype]'); if (ty) return toggleIn('type', ty.dataset.ftype);
     const fs = t.closest('[data-fsize]'); if (fs) return toggleIn('size', fs.dataset.fsize);
     const fcl = t.closest('[data-fcolor]'); if (fcl) return toggleIn('color', fcl.dataset.fcolor);
     const pr = t.closest('[data-prange]');
@@ -420,7 +428,7 @@ export function product(ctx) {
           <details open><summary>Description</summary><div>${nl2p(p.description)}${p.sku ? `<p class="muted small">Réf. ${esc(p.sku)}</p>` : ''}</div></details>
           ${(p.material && p.material !== '—') || (p.care && p.care !== '—') ? `<details><summary>Matière & entretien</summary><div>${p.material && p.material !== '—' ? `<p><b>Matière :</b> <span>${esc(p.material)}</span></p>` : ''}${p.care && p.care !== '—' ? `<p><b>Entretien :</b> <span>${esc(p.care)}</span></p>` : ''}</div></details>` : ''}
           <details><summary>Livraison & retours</summary><div>${nl2p(s.pages?.livraison?.split('\n\n').slice(0, 2).join('\n\n'))}<p><a href="#/page/retours">Politique d'échange →</a></p></div></details>
-          <details><summary>Guide des tailles</summary><div>${nl2p(s.pages?.['guide-tailles'])}</div></details>
+          ${p._kind === 'shoe' ? `<details><summary>Guide des pointures</summary><div>${shoeGuide(p.sizes.map((x) => parseFloat(x.label)).filter((n) => n >= 16 && n <= 50).sort((a, b) => a - b))}</div></details>` : p._kind === 'wear' && p.sizes?.length > 1 ? `<details><summary>Guide des tailles</summary><div>${nl2p(s.pages?.['guide-tailles'])}</div></details>` : ''}
         </div>
         <div class="share"><span>Partager :</span>
           <a class="icon-btn round" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent(p.name + ' · ' + fmt(p.price) + ' ' + share)}" aria-label="WhatsApp">${I.whatsapp}</a>
@@ -463,13 +471,13 @@ export function product(ctx) {
 }
 
 /* ---------- Avis : uniquement ceux publiés par la boutique après une vraie commande livrée ---------- */
-export const FITS = [['petit', 'Taille petit'], ['normal', 'Taille juste'], ['grand', 'Taille grand']];
+export const fitsOf = (p) => (p?._kind === 'shoe' ? [['petit', 'Chausse petit'], ['normal', 'Pointure juste'], ['grand', 'Chausse grand']] : [['petit', 'Taille petit'], ['normal', 'Taille juste'], ['grand', 'Taille grand']]);
 function reviewsHtml(p) {
   const r = p._rate; if (!r) return '';
   const list = [...p.reviews].sort((a, b) => (b.d || 0) - (a.d || 0));
   return `<section class="reviews" id="avis"><h2>Avis</h2><div class="rev-top"><div class="rev-avg"><b>${r.avg.toFixed(1).replace('.', ',')}</b>${stars(r.avg)}<small>${r.n} avis après livraison</small></div>
-    ${r.fits ? `<div class="rev-fit">${FITS.map(([k, l]) => `<div><span>${l}</span><i><u style="width:${(r.fit[k] / r.fits) * 100}%"></u></i><small>${r.fit[k]}</small></div>`).join('')}</div>` : ''}</div>
-    <div class="rev-list">${list.map((x) => `<article><div>${stars(x.r)}<b translate="no">${esc(x.n || '')}</b><small>${fmtDate(x.d, false)}</small></div>${x.s || x.f ? `<small>${[x.s ? `<span>Taille ${esc(x.s)}</span>` : '', x.f ? `<span>${labelOf(FITS, x.f)}</span>` : ''].filter(Boolean).join(' · ')}</small>` : ''}${x.t ? `<p translate="no" dir="auto">${esc(x.t)}</p>` : ''}</article>`).join('')}</div>
+    ${r.fits ? `<div class="rev-fit">${fitsOf(p).map(([k, l]) => `<div><span>${l}</span><i><u style="width:${(r.fit[k] / r.fits) * 100}%"></u></i><small>${r.fit[k]}</small></div>`).join('')}</div>` : ''}</div>
+    <div class="rev-list">${list.map((x) => `<article><div>${stars(x.r)}<b translate="no">${esc(x.n || '')}</b><small>${fmtDate(x.d, false)}</small></div>${x.s || x.f ? `<small>${[x.s ? `<span>${p._kind === 'shoe' ? 'Pointure' : 'Taille'} ${esc(x.s)}</span>` : '', x.f ? `<span>${labelOf(fitsOf(p), x.f)}</span>` : ''].filter(Boolean).join(' · ')}</small>` : ''}${x.t ? `<p translate="no" dir="auto">${esc(x.t)}</p>` : ''}</article>`).join('')}</div>
     ${list.length > 4 ? `<button class="btn btn-ghost" id="moreRev">Voir les ${list.length} avis</button>` : ''}</section>`;
 }
 export function quickView(p) {

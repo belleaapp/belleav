@@ -94,7 +94,7 @@ En mode démo, tout est stocké dans le navigateur. Les deux sites partagent les
 
    La boutique sera accessible sur `https://VOTRE-ID-DE-PROJET.web.app`, et l'admin sur `https://VOTRE-ID-DE-PROJET-admin.web.app`.
    Au premier déploiement de `storage.rules`, la CLI vous demande d'autoriser Storage à lire Firestore (nécessaire pour vérifier le statut admin) : acceptez.
-7. **Premier remplissage** : dans l'admin, *Paramètres → Données & sauvegarde → Importer les exemples* (32 produits de démonstration), ou créez directement vos propres produits. Le catalogue est publié automatiquement.
+7. **Premier remplissage** : dans l'admin, *Paramètres → Données & sauvegarde → Importer les exemples* (43 produits de démonstration), ou créez directement vos propres produits. Le catalogue est publié automatiquement.
 8. Dans `admin/js/config.js`, renseignez `SHOP_URL` avec l'adresse de la boutique (pour les liens « Voir sur la boutique »).
 
 > **Sans Firebase Storage (donc sans carte bancaire)** : dans l'admin, *Boutiques → Mise en ligne*, connectez GitHub. Le catalogue (`data/…json`) et les photos (`media/…`) sont envoyés dans ce dépôt, et GitHub Pages met le site à jour en une minute environ.
@@ -106,6 +106,7 @@ En mode démo, tout est stocké dans le navigateur. Les deux sites partagent les
 ### Boutique cliente
 - Accueil : bannière, univers (catégories), nouveautés, promotions, coups de cœur, **espace Fillettes**, meilleures ventes, vus récemment, arguments de réassurance
 - **Recherche instantanée** tolérante aux fautes et aux accents (« abaia » → abaya), synonymes (voile → hijab), recherches récentes, suggestions
+- **Chaussures et accessoires** : types avec photo (baskets, sandales, sacs, broches…) reconnus d'après le nom du produit ou choisis dans l'admin, hauteur de talon, pointures séparées des tailles de vêtement, conseil de pointure d'après la longueur du pied
 - **Filtres** : catégories, tailles disponibles, couleurs, prix (saisie + tranches), en stock, promotions, nouveautés ; filtres actifs sous forme de pastilles ; état conservé dans l'URL (partageable)
 - **Tri** : pertinence, nouveautés, meilleures ventes, prix croissant/décroissant, plus fortes remises, A→Z ; chargement progressif
 - **Fiche produit** : galerie (swipe mobile, miniatures, zoom), couleurs, tailles avec stock (épuisé barré, « plus que 2 »), quantité, guide des tailles, dates de livraison estimées (calculées depuis *Paramètres → Livraison → Délai affiché*, vendredi non compté), mention « vous ouvrez le colis avant de payer » (à activer au même endroit), partage WhatsApp/Facebook, produits similaires, barre d'achat fixe sur mobile

@@ -2,7 +2,7 @@
 // Le client ne fait AUCUNE lecture Firestore pour afficher les produits.
 import { firebaseConfig, CONFIG, STORE } from './config.js';
 import { norm, readLS, writeLS, totalStock, discountPct } from './utils.js';
-import { FABRICS } from './attrs.js';
+import { FABRICS, TYPES, kindOf, typeOf, labelOf } from './attrs.js';
 import { lang } from './i18n.js';
 
 const CACHE = 'bv_catalog_cache';
@@ -52,9 +52,11 @@ export function setCatalog(data) {
     _stock: totalStock(p),
     _disc: discountPct(p),
     _rate: rating(p.reviews),
+    _kind: kindOf(p),
+    get _type() { return once(this, '_type', typeOf(this)); },
     // Index de recherche : calculé à la première recherche, pas à l'ouverture
     get _fab() { return once(this, '_fab', FABRICS.filter(([, ...w]) => w.some((x) => ` ${norm(p.material + ' ' + p.name)} `.includes(` ${norm(x).split(' ')[0]} `))).map((x) => x[0])); },
-    get _text() { return once(this, '_text', norm([p.name, p.nameAr, cat.cats.get(p.category)?._fr, cat.cats.get(p.category)?.nameAr, p.sku, (p.tags || []).join(' '), (p.occasions || []).join(' '), (p.colors || []).map((c) => c.name).join(' '), p.material, p.description, p.descriptionAr].join(' '))); },
+    get _text() { return once(this, '_text', norm([p.name, p.nameAr, cat.cats.get(p.category)?._fr, cat.cats.get(p.category)?.nameAr, p.sku, labelOf(TYPES[this._kind] || [], this._type), (p.tags || []).join(' '), (p.occasions || []).join(' '), (p.colors || []).map((c) => c.name).join(' '), p.material, p.description, p.descriptionAr].join(' '))); },
     get _name() { return once(this, '_name', norm(p.name + ' ' + (p.nameAr || ''))); },
   }));
   cat.byId = new Map(cat.products.map((p) => [p.id, p]));
@@ -181,8 +183,13 @@ for (const [to, from] of Object.entries({
   isdal: 'priere prieres salat sala isdale sdal اسدال صلاه',
   fillette: 'fille filles enfant enfants bebe petite bnat bnati bent tofla atfal بنات بنت طفله اطفال',
   pantalon: 'sarwal serwal seroual سروال بنطلون',
-  sac: 'cabas cartable sakoche حقيبه',
-  epingle: 'epingles aiguille dabous broche دبوس بروش',
+  sac: 'cabas cartable sakoche sakado chanta حقيبه حقائب شنطه صاك',
+  epingle: 'epingles aiguille dabous دبوس دبابيس', broche: 'brouche بروش بروشات',
+  chaussure: 'chaussures shoes soulier souliers godasse sabat sebat sabbat sebbat spadri حذاء احذيه صباط سباط',
+  basket: 'baskets sneaker sneakers tennis espadrille espadrilles سبادري سبرديله باسكيت',
+  ballerine: 'ballerines balerine balerina باليرينا', sandale: 'sandales sandal صندل صنادل', mule: 'mules claquette claquettes tongs chlaka شلاكه مول',
+  escarpin: 'escarpins talon talons kaab كعب', bottine: 'bottines botte bottes boots بوتين بوت جزمه', mocassin: 'mocassins مقصان موكاسان',
+  ceinture: 'ceintures hzam hizam حزام احزمه', manchette: 'manchettes gants gant قفازات اكمام', bonnet: 'bonnets bandeau tahtia بونيه بندانه',
   noir: 'black kahla k7al ka7la اسود سوداء', blanc: 'white bida abyed ابيض بيضاء', beige: 'بيج', rose: 'pink wardi وردي', bordeaux: 'rouge red ahmar احمر عنابي',
   vert: 'green khadra akhdar اخضر', bleu: 'blue marine zarga azrak ازرق', gris: 'gray grey رمادي', moka: 'marron brun kahwi بني',
   fete: 'aid eid 3id عيد حفله', mariage: 'mariee 3ers soiree زفاف عرس سهره',
@@ -196,10 +203,12 @@ function forms(t) {
   if (stem !== t && stem.length > 2) l.push(stem, SYN[stem]);
   return [...new Set(l.filter(Boolean))];
 }
+/** Début de mot en lettres latines (« talon » ne trouve pas « pantalon ») ; partout en arabe, où l'article se colle au mot. */
+const has = (text, x) => (/^[a-z0-9]/.test(x) ? (' ' + text).includes(' ' + x) : text.includes(x));
 function wordScore(p, t) {
   for (const x of forms(t)) {
-    if (p._name.includes(x)) return p._name.startsWith(x) ? 6 : 4;
-    if (p._text.includes(x)) return 2;
+    if (has(p._name, x)) return p._name.startsWith(x) ? 6 : 4;
+    if (has(p._text, x)) return 2;
   }
   const a = arabizi(t);
   if (a.length < 4) return 0;
@@ -227,7 +236,11 @@ export function closest(q, n = 8) {
 }
 
 /** Filtres tirés des caractéristiques du produit (js/attrs.js) */
-const ATTR = { occ: (p) => p.occasions || [], fab: (p) => p._fab, opa: (p) => (p.opacity ? [p.opacity] : []), cut: (p) => (p.cut ? [p.cut] : []), len: (p) => (p.length ? [p.length] : []) };
+const ATTR = { type: (p) => (p._type ? [p._type] : []), heel: (p) => (p.heel ? [p.heel] : []), occ: (p) => p.occasions || [], fab: (p) => p._fab, opa: (p) => (p.opacity ? [p.opacity] : []), cut: (p) => (p.cut ? [p.cut] : []), len: (p) => (p.length ? [p.length] : []) };
+
+/** « 38 » en chaussures n'est pas « 38 » en robe : les pointures portent un p dans les filtres (size=M,p38). */
+export const sizeKey = (p, label) => (p._kind === 'shoe' ? 'p' : '') + label;
+export const isPointure = (k) => /^p\d/.test(k);
 
 export function query(f = {}) {
   const q = norm(f.q || '');
@@ -239,7 +252,7 @@ export function query(f = {}) {
   if (f.group) list = list.filter((x) => groupOf(x.p.category) === f.group);
   if (f.size) {
     const ss = f.size.split(',');
-    list = list.filter((x) => (x.p.sizes || []).some((s) => ss.includes(s.label) && s.stock > 0));
+    list = list.filter((x) => (x.p.sizes || []).some((s) => ss.includes(sizeKey(x.p, s.label)) && s.stock > 0));
   }
   if (f.color) {
     const cs = f.color.split(',');
@@ -279,7 +292,7 @@ export function facets(products) {
   for (const p of products) {
     for (const k in ATTR) for (const v of ATTR[k](p)) attr[k].set(v, (attr[k].get(v) || 0) + 1);
     cats.set(p.category, (cats.get(p.category) || 0) + 1);
-    for (const s of p.sizes || []) sizes.set(s.label, (sizes.get(s.label) || 0) + 1);
+    for (const s of p.sizes || []) sizes.set(sizeKey(p, s.label), (sizes.get(sizeKey(p, s.label)) || 0) + 1);
     for (const c of p.colors || []) if (!colors.has(c.name)) colors.set(c.name, c.hex);
     min = Math.min(min, p.price); max = Math.max(max, p.price);
   }
@@ -289,7 +302,7 @@ export function facets(products) {
     if (ia >= 0 && ib >= 0) return ia - ib;
     return (parseInt(a) || 999) - (parseInt(b) || 999) || a.localeCompare(b);
   });
-  return { sizes: sizeList, colors: [...colors.entries()], cats, attr, min: min === Infinity ? 0 : min, max };
+  return { sizes: sizeList.filter((s) => !isPointure(s)), points: [...sizes.keys()].filter(isPointure).sort((a, b) => parseFloat(a.slice(1)) - parseFloat(b.slice(1))), colors: [...colors.entries()], cats, attr, min: min === Infinity ? 0 : min, max };
 }
 
 export function related(p, n = 8) {
@@ -325,9 +338,12 @@ export function complements(ids, n = 3) {
   const inCart = ids.map((id) => cat.byId.get(id)).filter(Boolean);
   if (!inCart.length) return [];
   const cats = new Set(inCart.map((p) => p.category)), grs = new Set(inCart.map((p) => groupOf(p.category)));
-  const avg = inCart.reduce((a, p) => a + p.price, 0) / inCart.length;
+  const avg = inCart.reduce((a, p) => a + p.price, 0) / inCart.length, turn = new Map();
   return cat.products
     .filter((p) => p._stock > 0 && !ids.includes(p.id) && !cats.has(p.category) && grs.has(groupOf(p.category)))
     .map((p) => ({ p, s: (p.price <= avg * 0.7 ? 3 : 0) + Math.min(2, (p.sold || 0) / 60) + (p.featured ? 0.5 : 0) }))
-    .sort((a, b) => b.s - a.s).slice(0, n).map((x) => x.p);
+    .sort((a, b) => b.s - a.s)
+    // La meilleure pièce de chaque catégorie d'abord, puis la deuxième : hijab, chaussures, sac… plutôt que quatre épingles
+    .map((x) => { const k = turn.get(x.p.category) || 0; turn.set(x.p.category, k + 1); return { p: x.p, k }; })
+    .sort((a, b) => a.k - b.k).slice(0, n).map((x) => x.p);
 }
