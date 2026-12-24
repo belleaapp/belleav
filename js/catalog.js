@@ -108,7 +108,7 @@ function loadScript(url) {
   });
 }
 
-async function fetchFresh() {
+async function fetchFresh(early) {
   if (CONFIG.catalogUrl) {
     if (CONFIG.catalogUrl.endsWith('.js')) return loadScript(CONFIG.catalogUrl);
     return (await fetch(CONFIG.catalogUrl, { cache: 'no-cache' })).json();
@@ -124,8 +124,8 @@ async function fetchFresh() {
   // Fichier du site d'abord (même serveur, le plus rapide). S'il a été publié par l'admin, il fait foi.
   const local = await file();
   if (local?.via === 'github') return local;
-  const remote = loadScript(storageUrl(name + '.js')).catch(() => null);
-  const r = await remote;
+  if (local) early(local); // affiché tout de suite : la vérification ci-dessous ne doit pas faire attendre
+  const r = await loadScript(storageUrl(name + '.js')).catch(() => null);
   if (r && (!local || r.publishedAt >= local.publishedAt)) return r;
   if (!local) throw new Error('catalogue introuvable');
   return local;
@@ -135,16 +135,19 @@ async function fetchFresh() {
 export async function loadCatalog(onFresh) {
   const cached = readLS(CACHE, null);
   if (cached) setCatalog(cached);
-  const p = fetchFresh().then((d) => {
-    if (!d || !d.products) return;
-    if (!cached || d.version !== cached.version) {
-      setCatalog(d);
-      writeLS(CACHE, d);
-      if (cached) onFresh?.();
-    }
-  });
+  let shown = cached;
+  const show = (d) => {
+    if (!d?.products || d.version === shown?.version) return;
+    setCatalog(d);
+    writeLS(CACHE, d);
+    if (shown) onFresh?.();
+    shown = d;
+  };
+  let first;
+  const ready = new Promise((r) => (first = r));
+  const p = fetchFresh((d) => { if (!cached) { show(d); first(); } }).then(show);
   if (cached) p.catch((e) => console.warn(e));
-  else await p;
+  else await Promise.race([ready, p]);
 }
 
 /* ---------------- Recherche ---------------- */

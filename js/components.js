@@ -6,6 +6,7 @@ import { cat, complements } from './catalog.js';
 import { flyToCart } from './motion.js';
 import { cart, wishlist, place } from './store.js';
 import { fmt, toast, go } from './ui.js';
+import { lang } from './i18n.js';
 import { OPACITY, CUT, LENGTH, OCCASIONS, labelOf } from './attrs.js';
 
 export const href = (p) => `#/produit/${encodeURIComponent(p.slug || p.id)}`;
@@ -212,9 +213,33 @@ export function bindBuyBox(root, p, { onColor, onAdded } = {}) {
   qty.addEventListener('change', () => (qty.value = Math.max(1, Math.min(stockOf() || 1, Number(qty.value) || 1))));
 }
 
+/** Photo la plus proche du centre de la galerie (sur mobile, la suivante dépasse un peu pour se faire voir). */
+export function slideAt(t) {
+  const mid = t.scrollLeft + t.clientWidth / 2;
+  if (t.scrollLeft < 4) return 0;
+  if (t.scrollLeft + t.clientWidth > t.scrollWidth - 4) return t.children.length - 1;
+  const gap = [...t.children].map((x) => Math.abs(x.offsetLeft - t.offsetLeft + x.offsetWidth / 2 - mid));
+  return gap.indexOf(Math.min(...gap));
+}
 function visibleImage() {
   const t = document.querySelector('#gTrack');
-  return t ? t.children[Math.round(t.scrollLeft / (t.clientWidth || 1))] : null;
+  return t ? t.children[slideAt(t)] : null;
+}
+
+/** Dates de livraison calculées depuis le délai de l'admin (« 24 à 72 h », « 2 à 5 jours »). Vendredi non compté ;
+    passé 17 h, l'appel de confirmation se fait le lendemain. Délai illisible : on garde le texte seul. */
+export function etaHtml() {
+  const m = String(cat.data?.settings?.deliveryDelay || '24 à 72 h').match(/(\d+)\s*(?:à|a|-|–)\s*(\d+)\s*(h|j)/i);
+  if (!m) return '';
+  const days = (n) => Math.max(1, Math.ceil(n / (/h/i.test(m[3]) ? 24 : 1)));
+  const at = (n) => {
+    const d = new Date();
+    if (d.getHours() >= 17) n++;
+    while (n > 0) { d.setDate(d.getDate() + 1); if (d.getDay() !== 5) n--; }
+    return `<b>${d.toLocaleDateString(lang === 'ar' ? 'ar-DZ' : 'fr-FR', { weekday: 'long', day: 'numeric', month: 'long' })}</b>`;
+  };
+  const [a, z] = [at(days(m[1])), at(days(m[2]))];
+  return lang === 'ar' ? (a === z ? `الاستلام المتوقع ${a}` : `الاستلام المتوقع بين ${a} و${z}`) : a === z ? `Livraison estimée le ${a}` : `Livraison estimée entre le ${a} et le ${z}`;
 }
 
 /* ---------- Panier ---------- */

@@ -7,7 +7,7 @@ import { cat, g, mainGroup, groupOf, catsOf, catLabel, query, facets, related, f
 import { calm, reveal } from './motion.js';
 import { wishlist, recent, searches } from './store.js';
 import { fmt, toast, setParams, openModal, openSheet, closeSheet, currency } from './ui.js';
-import { card, grid, rail, priceHtml, buyBox, bindBuyBox, cartLines, totals, href, waLink, hasWa, zones, pic, stars, rateHtml, factsHtml, shipHtml } from './components.js';
+import { card, grid, rail, priceHtml, buyBox, bindBuyBox, cartLines, totals, href, waLink, hasWa, zones, pic, stars, rateHtml, factsHtml, shipHtml, slideAt, etaHtml } from './components.js';
 import { CONFIG, STORE } from './config.js';
 
 export const view = () => $('#view');
@@ -395,11 +395,10 @@ export function product(ctx) {
     ${crumbs([[c?.name || 'Boutique', `#/boutique?cat=${p.category}`], [p.name]])}
     <div class="pdp" style="--tint:${p.colors?.[0]?.hex || '#c9a27e'}">
       <div class="gallery">
-        <div class="g-thumbs">${imgs.map((src, i) => `<button class="${i === 0 ? 'on' : ''}" data-gi="${i}" aria-label="Image ${i + 1}"><img src="${thumb(src)}" alt=""></button>`).join('')}</div>
+        <div class="g-thumbs" ${imgs.length < 2 ? 'hidden' : ''}>${imgs.map((src, i) => `<button class="${i === 0 ? 'on' : ''}" data-gi="${i}" aria-label="Image ${i + 1}"><img src="${thumb(src)}" alt=""></button>`).join('')}</div>
         <div class="g-main">
-          <div class="g-track" id="gTrack" tabindex="0" role="group" aria-label="Photos du produit">${imgs.map((src, i) => `<img ${pic(src, '(max-width: 960px) 100vw, 560px')} alt="${esc(p.name)} (${i + 1}/${imgs.length})" data-zoom="${i}" ${i ? 'loading="lazy"' : 'fetchpriority="high"'}>`).join('')}</div>
+          <div class="g-track" id="gTrack" tabindex="0" role="group" aria-label="Photos du produit">${imgs.map((src, i) => `<img ${pic(src, '(max-width: 960px) 75vw, 560px')} alt="${esc(p.name)} (${i + 1}/${imgs.length})" data-zoom="${i}" ${i ? 'loading="lazy"' : 'fetchpriority="high"'}>`).join('')}</div>
           <div class="badges">${p._disc ? `<span class="b b-sale">-${p._disc}%</span>` : ''}${p.isNew ? '<span class="b b-new">Nouveau</span>' : ''}</div>
-          <div class="g-dots">${imgs.map((_, i) => `<i class="${i === 0 ? 'on' : ''}"></i>`).join('')}</div>
         </div>
       </div>
       <div class="pdp-info">
@@ -411,8 +410,9 @@ export function product(ctx) {
         ${buyBox(p)}
         ${shipHtml(p.price)}
         <ul class="perks">
-          <li>${I.truck}<span>Livraison <b>${esc(s.deliveryDelay || '24 à 72 h')}</b> après confirmation${s.freeShippingThreshold ? ` · offerte dès ${fmt(s.freeShippingThreshold)}` : ''}</span></li>
+          <li>${I.truck}<span>${etaHtml() ? `<span>${etaHtml()}</span><br><small>${esc(s.deliveryDelay || '24 à 72 h')}</small> <small>après confirmation</small>` : `Livraison <b>${esc(s.deliveryDelay || '24 à 72 h')}</b> après confirmation`}${s.freeShippingThreshold ? ` · offerte dès ${fmt(s.freeShippingThreshold)}` : ''}</span></li>
           <li>${I.cash}<span>Paiement <b>à la livraison</b> en espèces</span></li>
+          ${s.openParcel ? `<li>${I.box}<span><b>Vous ouvrez le colis avant de payer</b></span></li>` : ''}
           <li>${I.refresh}<span>Échange sous <b>7 jours</b> · <a href="#/page/retours">conditions</a></span></li>
         </ul>
         ${factsHtml(p)}
@@ -439,10 +439,11 @@ export function product(ctx) {
   const track = $('#gTrack');
   const setActive = (i) => {
     $$('.g-thumbs button').forEach((b, j) => b.classList.toggle('on', i === j));
-    $$('.g-dots i').forEach((b, j) => b.classList.toggle('on', i === j));
+    const on = $('.g-thumbs .on'), box = on?.parentElement;
+    if (box) box.scrollTo({ left: on.offsetLeft - box.offsetLeft - box.clientWidth / 2 + 28, behavior: 'smooth' });
   };
-  const goImg = (i) => { track.scrollTo({ left: track.clientWidth * i, behavior: 'smooth' }); setActive(i); };
-  track.addEventListener('scroll', debounce(() => setActive(Math.round(track.scrollLeft / track.clientWidth)), 60));
+  const goImg = (i) => { const x = track.children[i]; track.scrollTo({ left: x.offsetLeft - track.children[0].offsetLeft - (track.clientWidth - x.offsetWidth) / 2, behavior: 'smooth' }); setActive(i); };
+  track.addEventListener('scroll', debounce(() => setActive(slideAt(track)), 60));
   $$('.g-thumbs button').forEach((b) => b.addEventListener('click', () => goImg(Number(b.dataset.gi))));
   track.addEventListener('click', (e) => {
     const im = e.target.closest('[data-zoom]');

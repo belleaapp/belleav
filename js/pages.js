@@ -9,7 +9,7 @@ import { cat, query } from './catalog.js';
 import { reveal, petals } from './motion.js';
 import { cart, wishlist, customer, place } from './store.js';
 import { fmt, toast, go } from './ui.js';
-import { grid, rail, cartLines, totals, freeBar, lineHtml, bindLines, waLink, STATUS, getPromo, shipHtml, wilayaOptions } from './components.js';
+import { grid, rail, cartLines, totals, freeBar, lineHtml, bindLines, waLink, STATUS, getPromo, shipHtml, wilayaOptions, etaHtml } from './components.js';
 import { placeOrder, getOrder, sendMessage, warmUp } from './orders.js';
 import { view, shopName, title, nl2p, crumbs, FITS, notFound } from './views.js';
 
@@ -83,7 +83,7 @@ export function cartPage() {
 function promoBox(promo, t) {
   return `<div class="promo-box">${promo
     ? `<div class="promo-on ${t.promoOk ? '' : 'invalid'}">${I.tag}<div><b>${esc(promo.code)}</b><small>${t.promoOk ? esc(promo.label || 'Code appliqué') : `Minimum d'achat : ${fmt(promo.minTotal)}`}</small></div><button class="link" data-promo-rm>Retirer</button></div>`
-    : `<form class="promo-form" data-promo><input name="code" placeholder="Code promo" autocomplete="off" aria-label="Code promo"><button class="btn btn-ghost btn-sm">Appliquer</button></form>`}</div>`;
+    : `<form class="promo-form" data-promo><input name="code" placeholder="Code promo" autocomplete="off" autocapitalize="characters" spellcheck="false" aria-label="Code promo"><button class="btn btn-ghost btn-sm">Appliquer</button></form>`}</div>`;
 }
 function bindPromo(root, redraw) {
   root.querySelector('[data-promo]')?.addEventListener('submit', async (e) => {
@@ -117,21 +117,22 @@ export function checkout() {
   <div class="checkout">
     <form id="coForm" novalidate class="card-box">
       <h2>Vos coordonnées</h2>
-      <label class="field"><span>Prénom et nom *</span><input name="fullName" required maxlength="110" autocomplete="name" value="${esc(saved.fullName || [saved.firstName, saved.lastName].filter(Boolean).join(' '))}"></label>
+      <label class="field"><span>Prénom et nom *</span><input name="fullName" required maxlength="110" autocomplete="name" autocapitalize="words" spellcheck="false" enterkeyhint="next" value="${esc(saved.fullName || [saved.firstName, saved.lastName].filter(Boolean).join(' '))}"></label>
       <label class="field"><span>Téléphone *</span><input name="phone" type="tel" inputmode="tel" required placeholder="05 / 06 / 07 XX XX XX XX" autocomplete="tel" value="${esc(saved.phone || '')}"><small>Nous vous appellerons pour confirmer la commande</small></label>
       <button type="button" class="link add-opt" data-opt="phone2" ${saved.phone2 ? 'hidden' : ''}>+ Ajouter un deuxième numéro</button>
-      <label class="field" data-optf="phone2" ${saved.phone2 ? '' : 'hidden'}><span>Deuxième numéro <em>(facultatif)</em></span><input name="phone2" type="tel" inputmode="tel" value="${esc(saved.phone2 || '')}"></label>
+      <label class="field" data-optf="phone2" ${saved.phone2 ? '' : 'hidden'}><span>Deuxième numéro <em>(facultatif)</em></span><input name="phone2" type="tel" inputmode="tel" autocomplete="off" value="${esc(saved.phone2 || '')}"></label>
       <h2>Livraison</h2>
       <div class="frow">
         <label class="field"><span>Wilaya *</span><select name="wilaya" required>${wilayaOptions(saved.wilaya)}</select></label>
         <label class="field"><span>Commune *</span><select name="commune" required disabled><option value="">Choisissez d'abord la wilaya</option></select></label>
       </div>
       <div class="dtypes" id="dtypes"></div>
+      ${etaHtml() ? `<p class="eta">${I.truck}<span>${etaHtml()}</span></p>` : ''}
       <label class="field" id="addrField"><span>Adresse <em>(facultatif)</em></span><input name="address" maxlength="300" autocomplete="street-address" placeholder="Quartier, rue, repère…" value="${esc(saved.address || '')}"><small>Vous pouvez aussi nous la donner au téléphone.</small></label>
       <button type="button" class="link add-opt" data-opt="notes" ${saved.notes ? 'hidden' : ''}>+ Ajouter une note pour le livreur</button>
       <label class="field" data-optf="notes" ${saved.notes ? '' : 'hidden'}><span>Note pour le livreur <em>(facultatif)</em></span><textarea name="notes" rows="2" placeholder="Ex : appeler avant de passer, disponible l'après-midi…">${esc(saved.notes || '')}</textarea></label>
       <label class="check"><input type="checkbox" name="remember" ${saved.fullName || saved.firstName ? 'checked' : ''}><span>Mémoriser mes informations sur cet appareil</span></label>
-      <div class="pay-box">${I.cash}<div><b>Paiement à la livraison</b><small>Vous payez en espèces au livreur à la réception de votre colis.</small></div></div>
+      <div class="pay-box">${I.cash}<div><b>Paiement à la livraison</b><small>Vous payez en espèces au livreur à la réception de votre colis.</small>${cat.settings.openParcel ? '<small>Vous pouvez l\'ouvrir et vérifier vos articles avant de payer.</small>' : ''}</div></div>
     </form>
     <aside class="summary card-box" id="coSum"></aside>
   </div></div><div class="pay-bar" id="payBar"></div>`;
@@ -290,7 +291,7 @@ export function thanks(ctx) {
     <h1>Merci${o ? ' ' + esc(o.customer.firstName) : ''} !</h1>
     <p>Votre commande <b class="code">${esc(code)}</b> a bien été enregistrée.</p>
     <p class="muted">Notre équipe vous appellera${o ? ` au <b>${esc(o.customer.phone)}</b>` : ''} très prochainement pour la confirmer.</p>
-    <ol class="next"><li><b>Nous vous appelons</b><span>Vous confirmez la taille et l'adresse</span></li><li><b>Le colis part</b><span>${esc(cat.settings.deliveryDelay || '24 à 72 h')}</span></li><li><b>Vous payez à la livraison</b><span>En espèces</span></li></ol>
+    <ol class="next"><li><b>Nous vous appelons</b><span>Vous confirmez la taille et l'adresse</span></li><li><b>Le colis part</b><span>${etaHtml() || esc(cat.settings.deliveryDelay || '24 à 72 h')}</span></li><li><b>Vous payez à la livraison</b><span>En espèces</span></li></ol>
     ${o ? `<div class="mini-lines">${o.items.map((i) => { const p = cat.byId.get(i.productId); return `<div class="mini"><span class="mini-img"><img src="${p ? productImages(p)[0] : ''}" alt=""><b>${i.qty}</b></span><span><b>${esc(p?.name || i.name)}</b><small>${[i.color, i.size].filter(Boolean).map(esc).join(' · ')}</small></span><em>${fmt(i.price * i.qty)}</em></div>`; }).join('')}</div>
       <div class="row"><span>Livraison (${o.delivery.type === 'desk' ? 'bureau' : 'domicile'} — ${esc(o.customer.wilayaName)})</span><b>${o.delivery.price ? fmt(o.delivery.price) : 'Offerte'}</b></div>
       ${o.discount ? `<div class="row accent"><span>Réduction</span><b>-${fmt(o.discount)}</b></div>` : ''}
@@ -336,7 +337,7 @@ export function track(ctx) {
   const mine = customer.orders();
   view().innerHTML = `<div class="container narrow">${crumbs([['Suivi de commande']])}<h1>Suivre ma commande</h1>
     <form class="card-box track-form" id="trackForm">
-      <label class="field"><span>Numéro de commande</span><input name="code" placeholder="${esc(cat.site.prefix || 'BV')}-XXXXXXXX" value="${esc(code)}" required autocapitalize="characters"></label>
+      <label class="field"><span>Numéro de commande</span><input name="code" placeholder="${esc(cat.site.prefix || 'BV')}-XXXXXXXX" value="${esc(code)}" required autocapitalize="characters" autocomplete="off" spellcheck="false"></label>
       <label class="field"><span>Téléphone utilisé</span><input name="phone" type="tel" inputmode="tel" placeholder="05XX XX XX XX" value="${esc(mine.find((o) => o.id === code)?.phone || '')}" required></label>
       <button class="btn btn-dark">${I.search} Rechercher</button>
     </form>

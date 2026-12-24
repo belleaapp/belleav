@@ -108,7 +108,7 @@ En mode démo, tout est stocké dans le navigateur. Les deux sites partagent les
 - **Recherche instantanée** tolérante aux fautes et aux accents (« abaia » → abaya), synonymes (voile → hijab), recherches récentes, suggestions
 - **Filtres** : catégories, tailles disponibles, couleurs, prix (saisie + tranches), en stock, promotions, nouveautés ; filtres actifs sous forme de pastilles ; état conservé dans l'URL (partageable)
 - **Tri** : pertinence, nouveautés, meilleures ventes, prix croissant/décroissant, plus fortes remises, A→Z ; chargement progressif
-- **Fiche produit** : galerie (swipe mobile, miniatures, zoom), couleurs, tailles avec stock (épuisé barré, « plus que 2 »), quantité, guide des tailles, date de livraison estimée, partage WhatsApp/Facebook, produits similaires, barre d'achat fixe sur mobile
+- **Fiche produit** : galerie (swipe mobile, miniatures, zoom), couleurs, tailles avec stock (épuisé barré, « plus que 2 »), quantité, guide des tailles, dates de livraison estimées (calculées depuis *Paramètres → Livraison → Délai affiché*, vendredi non compté), mention « vous ouvrez le colis avant de payer » (à activer au même endroit), partage WhatsApp/Facebook, produits similaires, barre d'achat fixe sur mobile
 - Ajout rapide depuis les listes, **favoris**, panier latéral + page panier, barre « livraison offerte dès… », **codes promo**
 - **Commande en une page** : 69 wilayas, livraison domicile / stop desk avec tarifs par wilaya, validation du téléphone algérien, mémorisation des coordonnées, **paiement à la livraison**
 - Page de confirmation + bouton « Confirmer sur WhatsApp », **suivi de commande** avec frise chronologique, historique « Mes commandes » sur l'appareil
