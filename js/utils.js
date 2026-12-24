@@ -10,14 +10,15 @@ export const norm = (s) =>
   String(s ?? '')
     .toLowerCase()
     .normalize('NFD')
-    .replace(/[̀-ͯ]/g, '')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/[\u064b-\u065f\u0670\u0640]/g, '').replace(/ة/g, 'ه').replace(/ى/g, 'ي')
     .replace(/[^a-z0-9؀-ۿ]+/g, ' ')
     .trim();
 
 export const slugify = (s) => norm(s).replace(/\s+/g, '-').slice(0, 80) || 'produit';
 
 export const money = (n, cur = 'DA') =>
-  `${Math.round(Number(n) || 0).toLocaleString('fr-FR').replace(/[  ]/g, ' ')} ${cur}`;
+  `${String(Math.round(Number(n) || 0)).replace(/\B(?=(\d{3})+$)/g, '\u00a0')}\u00a0${cur}`;
 
 export const debounce = (fn, ms = 250) => {
   let t;
@@ -85,7 +86,7 @@ export const toMs = (v) => {
 export const fmtDate = (v, withTime = true) => {
   const ms = toMs(v);
   if (!ms) return '—';
-  return new Date(ms).toLocaleString('fr-FR', {
+  return new Date(ms).toLocaleString(globalThis.document?.documentElement.lang === 'ar' ? 'ar-DZ' : 'fr-FR', {
     day: '2-digit', month: 'short', year: 'numeric',
     ...(withTime ? { hour: '2-digit', minute: '2-digit' } : {}),
   });
@@ -150,6 +151,9 @@ export function media(u) {
   if (!u || /^(https?:|data:|blob:)/.test(u)) return u || '';
   return globalThis.__BV_PREVIEW?.[u] || (globalThis.__BV_MEDIA || '') + u;
 }
+
+/** Version légère d'une photo pour les listes. L'admin envoie les deux : « …-l.webp » et « …-s.webp ». */
+export const thumb = (u) => String(u).replace(/-l\.webp$/, '-s.webp');
 
 export function productImages(p) {
   if (p.images && p.images.length) return p.images.map(media);

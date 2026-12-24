@@ -50,6 +50,14 @@ En mode démo, tout est stocké dans le navigateur. Les deux sites partagent les
 - **Suivi de commande** : seule exception, une lecture ponctuelle d'**un seul** document, déclenchée par la cliente avec son numéro (non devinable) et son téléphone.
 - **Codes promo** publiés sous forme chiffrée (SHA-256) : ils ne sont pas lisibles dans le code de la boutique.
 
+### Langues, avis, retours en stock
+
+- **Français et arabe** : la boutique suit la langue du téléphone, un bouton permet d'en changer. Les textes du site sont traduits dans `js/ar.js`. Les noms arabes des produits et catégories se remplissent dans l'admin. Les commandes arrivent toujours en français.
+- **Avis vérifiés** : le formulaire (`#/avis/NUMÉRO`) ne s'ouvre que pour une commande livrée, avec le bon téléphone. L'avis arrive dans *Messages* de l'admin et n'apparaît sur la fiche qu'après publication.
+- **« Prévenez-moi »** : une demande de retour en stock arrive aussi dans *Messages*, avec le message WhatsApp déjà prêt.
+- **Coupures de réseau** : une commande sans réponse après 15 secondes peut être renvoyée avec le même numéro. Elle n'est jamais enregistrée deux fois.
+- **À chaque modification du code**, changez `V` dans `sw.js`.
+
 ---
 
 ## 3. Brancher Firebase (quand vous êtes prêt)

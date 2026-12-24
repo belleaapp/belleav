@@ -45,6 +45,12 @@ export const recent = {
   push(id) { this.ids = [id, ...this.ids.filter((x) => x !== id)].slice(0, 12); writeLS('bv_recent', this.ids); },
 };
 
+/** Wilaya choisie : sert à afficher le prix de livraison partout et à préremplir la commande. */
+export const place = {
+  get() { return Number(readLS('bv_wilaya', 0)) || Number(readLS('bv_customer', {})?.wilaya) || 0; },
+  set(w) { writeLS('bv_wilaya', Number(w) || 0); },
+};
+
 export const searches = {
   list: readLS('bv_searches', []),
   push(q) { q = q.trim(); if (q.length < 2) return; this.list = [q, ...this.list.filter((x) => x !== q)].slice(0, 6); writeLS('bv_searches', this.list); },

@@ -19,10 +19,12 @@ if ('IntersectionObserver' in window) {
     }
   }, { rootMargin: '0px 0px -6% 0px', threshold: 0.05 });
 }
-export function reveal(root) {
+export function reveal(root, now = false) {
   const els = $$('[data-reveal]:not(.in), .grid > .card:not(.in), .cat-tile:not(.in)', root);
-  if (!io || calm()) return els.forEach((el) => el.classList.add('in'));
-  els.forEach((el) => io.observe(el));
+  if (!io || calm() || now) return els.forEach((el) => el.classList.add('in'));
+  // Articles déjà à l'écran : montrés tout de suite. L'animation est pour ce qui arrive en défilant.
+  const seen = els.map((el) => el.matches('.grid > .card') && el.getBoundingClientRect().top < innerHeight);
+  els.forEach((el, i) => (seen[i] ? el.classList.add('in', 'now') : io.observe(el)));
 }
 
 /* ---------- L'article vole vers le panier ---------- */

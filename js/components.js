@@ -1,11 +1,12 @@
 // Composants métier réutilisables : carte produit, bloc d'achat, panier, totaux
-import { esc, productImages, readLS, imageForColor } from './utils.js';
+import { esc, productImages, readLS, imageForColor, thumb, phoneOk, cleanPhone } from './utils.js';
 import { WILAYAS, feesFor } from './wilayas.js';
 import { I } from './icons.js';
 import { cat, complements } from './catalog.js';
 import { flyToCart } from './motion.js';
-import { cart, wishlist } from './store.js';
+import { cart, wishlist, place } from './store.js';
 import { fmt, toast, go } from './ui.js';
+import { OPACITY, CUT, LENGTH, OCCASIONS, labelOf } from './attrs.js';
 
 export const href = (p) => `#/produit/${encodeURIComponent(p.slug || p.id)}`;
 
@@ -13,22 +14,30 @@ export function priceHtml(p, big = false) {
   return `<div class="price ${big ? 'price-lg' : ''}"><span class="now ${p._disc ? 'sale' : ''}">${fmt(p.price)}</span>${p._disc ? `<s>${fmt(p.oldPrice)}</s><span class="pct">-${p._disc}%</span>` : ''}</div>`;
 }
 
+/** Photo adaptée à l'écran : la version légère dans les listes, la grande si l'écran la demande. */
+export const pic = (u, sizes) => (thumb(u) === u ? `src="${u}"` : `src="${thumb(u)}" srcset="${thumb(u)} 480w, ${u} 1125w" sizes="${sizes}"`);
+const CARD = '(max-width: 640px) 46vw, (max-width: 1180px) 30vw, 300px';
+
+export const stars = (n) => `<span class="stars" style="--n:${n}" aria-hidden="true">${I.star.repeat(5)}</span>`;
+export const rateHtml = (p, link = false) => (p._rate ? `<${link ? 'button type="button" data-toavis' : 'span'} class="rate" aria-label="Note ${p._rate.avg.toFixed(1).replace('.', ',')} sur 5, ${p._rate.n} avis">${stars(p._rate.avg)}<small>${p._rate.avg.toFixed(1).replace('.', ',')} (${p._rate.n})</small></${link ? 'button' : 'span'}>` : '');
+
 export function card(p) {
   const imgs = productImages(p);
   const fresh = p.isNew || Date.now() - p.createdAt < 21 * 864e5;
   const low = p._stock > 0 && p._stock <= 3;
   return `<article class="card" data-id="${p.id}">
     <div class="card-top"><a href="${href(p)}" class="card-media" aria-label="${esc(p.name)}">
-      <img src="${imgs[0]}" alt="${esc(p.name)}" loading="lazy" decoding="async">
-      ${imgs[1] ? `<img class="alt" src="${imgs[1]}" alt="" loading="lazy" decoding="async">` : ''}
+      <img ${pic(imgs[0], CARD)} alt="${esc(p.name)}" loading="lazy" decoding="async">
+      ${imgs[1] ? `<img class="alt" ${pic(imgs[1], CARD)} alt="" loading="lazy" decoding="async">` : ''}
       <div class="badges">${p._stock === 0 ? '<span class="b b-out">Épuisé</span>' : ''}${p._disc ? `<span class="b b-sale">-${p._disc}%</span>` : ''}${fresh && p._stock ? '<span class="b b-new">Nouveau</span>' : ''}</div>
       ${low ? `<span class="card-low">Plus que ${p._stock} !</span>` : ''}
     </a>
-    <button class="card-wish ${wishlist.has(p.id) ? 'on' : ''}" data-wish="${p.id}" aria-label="Ajouter aux favoris">${wishlist.has(p.id) ? I.heartFill : I.heart}</button>
+    <button class="card-wish ${wishlist.has(p.id) ? 'on' : ''}" data-wish="${p.id}" aria-pressed="${wishlist.has(p.id)}" aria-label="Favori">${wishlist.has(p.id) ? I.heartFill : I.heart}</button>
     ${p._stock ? `<button class="card-quick" data-quick="${p.id}" aria-label="Ajout rapide">${I.plus}<span>Ajout rapide</span></button>` : ''}</div>
     <div class="card-body">
       <span class="card-cat">${esc(cat.cats.get(p.category)?.name || '')}</span>
       <a href="${href(p)}" class="card-title">${esc(p.name)}</a>
+      ${rateHtml(p)}
       ${priceHtml(p)}
       ${(p.colors || []).length > 1 ? `<div class="dots">${p.colors.slice(0, 5).map((c, i) => (imageForColor(p, i) >= 0 ? `<button data-dot="${i}" style="--c:${c.hex}" title="${esc(c.name)}" aria-label="Voir en ${esc(c.name)}"></button>` : `<i style="background:${c.hex}" title="${esc(c.name)}"></i>`)).join('')}${p.colors.length > 5 ? `<em>+${p.colors.length - 5}</em>` : ''}</div>` : ''}
     </div>
@@ -71,22 +80,78 @@ function bindFinder(box, sizes, pick) {
 const FIT = { petit: 'Taille petit : prenez une taille au-dessus.', normal: 'Taille normalement : prenez votre taille habituelle.', grand: 'Taille grand : prenez une taille en dessous.' };
 const fitNote = (p) => (FIT[p.fit] || p.model ? `<p class="fit">${[FIT[p.fit], p.model ? `Sur la photo : ${esc(p.model)}.` : ''].filter(Boolean).join(' ')}</p>` : '');
 
+/** Ce que l'avis des autres dit de la taille, quand il y en a assez. */
+const fitVotes = (p) => {
+  const r = p._rate; if (!r || r.fits < 3) return '';
+  const [k, n] = Object.entries(r.fit).sort((a, b) => b[1] - a[1])[0];
+  return `<p class="fit"><b>${Math.round((n / r.fits) * 100)} %</b> <span>${{ petit: 'trouvent que ce modèle taille petit', normal: 'trouvent la taille habituelle juste', grand: 'trouvent que ce modèle taille grand' }[k]}</span></p>`;
+};
+
+/** Couvrance, coupe, tissu : les questions qu'on se pose avant d'acheter un vêtement modeste. */
+export function factsHtml(p) {
+  const f = [['Matière', p.material && p.material !== '—' ? esc(p.material) : ''], ['Opacité', labelOf(OPACITY, p.opacity)], ['Coupe', labelOf(CUT, p.cut)], ['Longueur', labelOf(LENGTH, p.length)],
+    ['Occasions', (p.occasions || []).map((o) => `<a href="#/boutique?occ=${o}">${labelOf(OCCASIONS, o)}</a>`).join('')]].filter(([, v]) => v);
+  return f.length > 1 ? `<dl class="facts">${f.map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join('')}</dl>` : '';
+}
+
+/* ---------- Prix de livraison, visible avant la commande ---------- */
+export const wilayaOptions = (sel, first = 'Choisir…') => `<option value="">${first}</option>${WILAYAS.filter((w) => feesFor(cat.settings, w.code).active !== false).map((w) => `<option value="${w.code}" ${Number(sel) === w.code ? 'selected' : ''}>${String(w.code).padStart(2, '0')} - ${esc(w.name)}</option>`).join('')}`;
+function shipText(amount) {
+  const w = place.get();
+  if (!w) return '';
+  const f = feesFor(cat.settings, w), thr = Number(cat.settings.freeShippingThreshold) || 0;
+  if (thr && amount >= thr) return '<b class="ok">Livraison offerte</b>';
+  const low = f.desk > 0 ? Math.min(f.desk, f.home) : f.home;
+  return `<span>À domicile <b>${fmt(f.home)}</b></span>${f.desk > 0 ? `<span>Au bureau <b>${fmt(f.desk)}</b></span>` : ''}${amount ? `<span class="ship-tot">Total livré dès <b>${fmt(amount + low)}</b></span>` : ''}`;
+}
+export function shipHtml(amount = 0) {
+  return `<div class="ship" data-ship="${amount}"><label>${I.truck}<span>Livraison vers</span><select data-wilaya aria-label="Votre wilaya">${wilayaOptions(place.get(), 'Votre wilaya ?')}</select></label><p>${shipText(amount)}</p></div>`;
+}
+export function fillShip(box) {
+  box.querySelector('select').value = place.get() || '';
+  box.querySelector('p').innerHTML = shipText(Number(box.dataset.ship) || 0);
+}
+
 /* ---------- Bloc d'achat (fiche produit + ajout rapide) ---------- */
 export function buyBox(p) {
   const sizes = p.sizes || [];
   return `<div class="buybox" data-pid="${p.id}">
     ${(p.colors || []).length ? `<div class="opt"><div class="opt-label">Couleur : <b data-colorname>${esc(p.colors[0].name)}</b></div>
-      <div class="swatches">${p.colors.map((c, i) => `<button class="sw ${i === 0 ? 'on' : ''}" data-color="${esc(c.name)}" data-i="${i}" style="--c:${c.hex}" title="${esc(c.name)}" aria-label="${esc(c.name)}"></button>`).join('')}</div></div>` : ''}
+      <div class="swatches">${p.colors.map((c, i) => `<button class="sw ${i === 0 ? 'on' : ''}" data-color="${esc(c.name)}" data-i="${i}" style="--c:${c.hex}" title="${esc(c.name)}" aria-label="${esc(c.name)}" aria-pressed="${i === 0}"></button>`).join('')}</div></div>` : ''}
     ${sizes.length ? `<div class="opt"><div class="opt-label">Taille : <b data-sizename>${sizes.length === 1 ? esc(sizes[0].label) : 'choisissez'}</b><a href="#/page/guide-tailles" class="opt-link">${I.ruler} Guide des tailles</a></div>
-      <div class="sizes">${sizes.map((s) => `<button class="sz ${sizes.length === 1 && s.stock > 0 ? 'on' : ''}" data-size="${esc(s.label)}" ${s.stock > 0 ? '' : 'disabled'} title="${s.stock > 0 ? '' : 'Épuisé'}">${esc(s.label)}</button>`).join('')}</div>
-      <div class="stock-note" data-stocknote></div>${fitNote(p)}${sizeFinder(sizes)}</div>` : ''}
+      <div class="sizes">${sizes.map((s) => `<button class="sz ${sizes.length === 1 && s.stock > 0 ? 'on' : ''}" data-size="${esc(s.label)}" ${s.stock > 0 ? '' : 'disabled title="Épuisé"'}>${esc(s.label)}</button>`).join('')}</div>
+      <div class="stock-note" data-stocknote role="status"></div>${fitNote(p)}${fitVotes(p)}${sizeFinder(sizes)}</div>` : ''}
     <div class="buy-row">
       <div class="qty"><button data-q="-1" aria-label="Moins">${I.minus}</button><input type="number" value="1" min="1" data-qty aria-label="Quantité"><button data-q="1" aria-label="Plus">${I.plus}</button></div>
       <button class="btn btn-dark btn-grow" data-add ${p._stock ? '' : 'disabled'}>${I.bag} ${p._stock ? 'Ajouter au panier' : 'Épuisé'}</button>
-      <button class="icon-btn round wish-btn ${wishlist.has(p.id) ? 'on' : ''}" data-wish="${p.id}" aria-label="Favoris">${wishlist.has(p.id) ? I.heartFill : I.heart}</button>
+      <button class="icon-btn round wish-btn ${wishlist.has(p.id) ? 'on' : ''}" data-wish="${p.id}" aria-pressed="${wishlist.has(p.id)}" aria-label="Favori">${wishlist.has(p.id) ? I.heartFill : I.heart}</button>
     </div>
-    ${p._stock ? `<button class="btn btn-accent btn-block" data-buynow>Commander maintenant · paiement à la livraison</button>` : `<a class="btn btn-ghost btn-block" target="_blank" rel="noopener" href="${waLink(`Bonjour, le produit « ${p.name} » sera-t-il de nouveau disponible ?`)}">${I.whatsapp} Me prévenir du retour en stock</a>`}
+    ${p._stock ? '<button class="btn btn-accent btn-block" data-buynow>Commander maintenant · paiement à la livraison</button>' : ''}
+    ${backHtml(p)}
   </div>`;
+}
+
+/* ---------- « Prévenez-moi » : la demande arrive dans les messages de l'admin ---------- */
+function backHtml(p) {
+  const out = (p.sizes || []).filter((s) => !(s.stock > 0));
+  if (!out.length) return '';
+  return `<details class="notify" ${p._stock ? '' : 'open'}><summary>${p._stock ? 'Votre taille est épuisée ?' : 'Me prévenir du retour en stock'}</summary>
+    <form novalidate>${out.length > 1 ? `<label class="field"><span>Taille</span><select name="size">${out.map((s) => `<option value="${esc(s.label)}">${esc(s.label)}</option>`).join('')}</select></label>` : `<input type="hidden" name="size" value="${esc(out[0].label)}">`}
+      <label class="field"><span>Téléphone</span><input name="phone" type="tel" inputmode="tel" autocomplete="tel" placeholder="05 / 06 / 07 XX XX XX XX" value="${esc(readLS('bv_customer', {}).phone || '')}"></label>
+      <button class="btn btn-ghost">Prévenez-moi</button></form></details>`;
+}
+function bindBack(box, p, st) {
+  const f = box.querySelector('.notify form');
+  f?.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    if (!phoneOk(f.phone.value)) { f.phone.focus(); return toast('Numéro de téléphone invalide (ex : 0550 12 34 56)', { type: 'err' }); }
+    const b = f.querySelector('button'), size = f.size.value;
+    b.disabled = true;
+    try {
+      await (await import('./orders.js')).sendMessage({ name: readLS('bv_customer', {}).fullName || 'Demande du site', phone: cleanPhone(f.phone.value), subject: 'Retour en stock', message: [p._fr, size, st.color].filter(Boolean).join(' · ') + `\n#${p.id}` });
+      f.outerHTML = '<p class="ok" role="status">C\'est noté : nous vous contactons dès son retour.</p>';
+    } catch { toast('Envoi impossible. Vérifiez votre connexion puis réessayez.', { type: 'err' }); b.disabled = false; }
+  });
 }
 
 export function bindBuyBox(root, p, { onColor, onAdded } = {}) {
@@ -104,18 +169,19 @@ export function bindBuyBox(root, p, { onColor, onAdded } = {}) {
     note.innerHTML = st.size ? (s <= 3 ? `<span class="warn">● Plus que ${s} en stock</span>` : `<span class="ok">● En stock</span>`) : '';
   };
   refreshNote();
+  bindBack(box, p, st);
   bindFinder(box, sizes, (l) => box.querySelector(`[data-size="${l}"]`)?.click());
   box.addEventListener('click', (e) => {
     const sw = e.target.closest('[data-color]');
     if (sw) {
-      box.querySelectorAll('[data-color]').forEach((b) => b.classList.toggle('on', b === sw));
+      box.querySelectorAll('[data-color]').forEach((b) => { b.classList.toggle('on', b === sw); b.setAttribute('aria-pressed', b === sw); });
       st.color = sw.dataset.color;
       box.querySelector('[data-colorname]').textContent = st.color;
       onColor?.(Number(sw.dataset.i));
     }
     const sz = e.target.closest('[data-size]');
     if (sz && !sz.disabled) {
-      box.querySelectorAll('[data-size]').forEach((b) => b.classList.toggle('on', b === sz));
+      box.querySelectorAll('[data-size]').forEach((b) => { b.classList.toggle('on', b === sz); b.setAttribute('aria-pressed', b === sz); });
       st.size = sz.dataset.size;
       box.querySelector('[data-sizename]').textContent = st.size;
       box.querySelector('.sizes').classList.remove('shake');
@@ -196,11 +262,11 @@ export function freeBar(t) {
 
 export function lineHtml(l, compact = false) {
   return `<div class="line ${l.out ? 'is-out' : ''}" data-key="${esc(l.key)}">
-    <a href="${href(l.p)}" class="line-img"><img src="${l.img}" alt="" loading="lazy"></a>
+    <a href="${href(l.p)}" class="line-img" aria-label="${esc(l.p.name)}"><img src="${thumb(l.img)}" alt="" loading="lazy"></a>
     <div class="line-info">
       <a href="${href(l.p)}" class="line-name">${esc(l.p.name)}</a>
       <div class="line-meta">${[l.color, l.size].filter(Boolean).map(esc).join(' · ')}</div>
-      ${l.out ? '<div class="warn">Épuisé — sera retiré de la commande</div>' : l.qty > l.max ? `<div class="warn">Seulement ${l.max} disponible(s)</div>` : ''}
+      ${l.out ? '<div class="warn">Épuisé, sera retiré de la commande</div>' : l.qty > l.max ? `<div class="warn">Seulement ${l.max} disponible(s)</div>` : ''}
       <div class="line-bottom">
         ${compact && l.out ? '' : `<div class="qty sm"><button data-lq="-1" aria-label="Moins">${I.minus}</button><span>${l.qty}</span><button data-lq="1" ${l.qty >= l.max ? 'disabled' : ''} aria-label="Plus">${I.plus}</button></div>`}
         <b>${fmt(l.price * l.qty)}</b>
@@ -228,16 +294,16 @@ export function bindLines(root) {
 
 function lookHtml(lines) {
   const list = complements(lines.map((l) => l.productId));
-  return list.length ? `<div class="look"><h4>Complétez la tenue</h4>${list.map((p) => `<div class="look-it"><a href="${href(p)}" data-close><img src="${productImages(p)[0]}" alt="" loading="lazy"><span><b>${esc(p.name)}</b><small>${fmt(p.price)}</small></span></a><button class="btn btn-ghost btn-sm" data-quick="${p.id}">Ajouter</button></div>`).join('')}</div>` : '';
+  return list.length ? `<div class="look"><h4>Complétez la tenue</h4>${list.map((p) => `<div class="look-it"><a href="${href(p)}" data-close><img src="${thumb(productImages(p)[0])}" alt="" loading="lazy"><span><b>${esc(p.name)}</b><small>${fmt(p.price)}</small></span></a><button class="btn btn-ghost btn-sm" data-quick="${p.id}">Ajouter</button></div>`).join('')}</div>` : '';
 }
 
 export function cartDrawerHtml() {
   const lines = cartLines();
   const t = totals({ lines });
-  return `<div class="drawer-head"><h3>Mon panier <small>(${cart.count()})</small></h3><button class="icon-btn" data-close aria-label="Fermer">${I.close}</button></div>
+  return `<div class="drawer-head"><h3>Mon panier <small>(${t.count})</small></h3><button class="icon-btn" data-close aria-label="Fermer">${I.close}</button></div>
   ${lines.length ? `${freeBar(t)}<div class="drawer-body lines">${lines.map((l) => lineHtml(l, true)).join('')}${lookHtml(lines)}</div>
   <div class="drawer-foot"><div class="row"><span>Sous-total</span><b>${fmt(t.subtotal)}</b></div>${t.discount ? `<div class="row accent"><span>Réduction</span><b>-${fmt(t.discount)}</b></div>` : ''}
-    <p class="muted small">Livraison calculée à l'étape suivante · Paiement à la livraison</p>
+    ${t.free ? '' : shipHtml()}
     <a href="#/commande" class="btn btn-dark btn-block" data-close>Commander · ${fmt(t.subtotal - t.discount)}</a>
     <a href="#/panier" class="btn btn-ghost btn-block" data-close>Voir le panier</a></div>`
     : `<div class="empty">${I.bag}<h4>Votre panier est vide</h4><p>Découvrez nos nouveautés et laissez-vous inspirer.</p><a href="#/boutique" class="btn btn-dark" data-close>Découvrir la boutique</a></div>`}`;

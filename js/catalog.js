@@ -2,6 +2,8 @@
 // Le client ne fait AUCUNE lecture Firestore pour afficher les produits.
 import { firebaseConfig, CONFIG, STORE } from './config.js';
 import { norm, readLS, writeLS, totalStock, discountPct } from './utils.js';
+import { FABRICS } from './attrs.js';
+import { lang } from './i18n.js';
 
 const CACHE = 'bv_catalog_cache';
 export const cat = { data: null, products: [], byId: new Map(), bySlug: new Map(), cats: new Map(), settings: {}, site: {}, groups: [] };
@@ -38,21 +40,53 @@ export function setCatalog(data) {
   cat.site = { ...DEFAULT_SITE, ...(data.site || {}) };
   cat.groups = cat.site.groups?.length ? cat.site.groups : DEFAULT_SITE.groups;
   applyTheme(cat.site.theme);
-  cat.cats = new Map((data.categories || []).map((c) => [c.id, c]));
+  // En arabe : le nom arabe s'il est renseigné dans l'admin, sinon le français. Les commandes gardent toujours le nom français.
+  const L = (o, k) => (lang === 'ar' && o[k + 'Ar']) || o[k];
+  if (lang === 'ar') cat.settings = { ...cat.settings, ...Object.fromEntries(Object.entries(cat.settings.ar || {}).filter(([k, v]) => v && k !== 'hero' && k !== 'pages')), hero: { ...cat.settings.hero, ...Object.fromEntries(Object.entries(cat.settings.ar?.hero || {}).filter(([, v]) => v)) } };
+  cat.cats = new Map((data.categories || []).map((c) => [c.id, { ...c, _fr: c.name, name: L(c, 'name'), description: L(c, 'description') }]));
   cat.products = (data.products || []).filter((p) => cat.cats.has(p.category)).map((p) => ({
     ...p,
+    _fr: p.name,
+    name: L(p, 'name'),
+    description: L(p, 'description'),
     _stock: totalStock(p),
     _disc: discountPct(p),
-    _text: norm([p.name, cat.cats.get(p.category)?.name, p.sku, (p.tags || []).join(' '), (p.colors || []).map((c) => c.name).join(' '), p.material, p.description].join(' ')),
-    _name: norm(p.name),
+    _rate: rating(p.reviews),
+    // Index de recherche : calculé à la première recherche, pas à l'ouverture
+    get _fab() { return once(this, '_fab', FABRICS.filter(([, ...w]) => w.some((x) => ` ${norm(p.material + ' ' + p.name)} `.includes(` ${norm(x).split(' ')[0]} `))).map((x) => x[0])); },
+    get _text() { return once(this, '_text', norm([p.name, p.nameAr, cat.cats.get(p.category)?._fr, cat.cats.get(p.category)?.nameAr, p.sku, (p.tags || []).join(' '), (p.occasions || []).join(' '), (p.colors || []).map((c) => c.name).join(' '), p.material, p.description, p.descriptionAr].join(' '))); },
+    get _name() { return once(this, '_name', norm(p.name + ' ' + (p.nameAr || ''))); },
   }));
   cat.byId = new Map(cat.products.map((p) => [p.id, p]));
   cat.bySlug = new Map(cat.products.map((p) => [p.slug || p.id, p]));
 }
 
+/** Moyenne et « comment ça taille » à partir des avis publiés. Aucun avis : rien n'est affiché. */
+export function rating(list) {
+  const l = (list || []).filter((r) => r.r >= 1 && r.r <= 5);
+  if (!l.length) return null;
+  const fit = { petit: 0, normal: 0, grand: 0 };
+  l.forEach((r) => { if (r.f in fit) fit[r.f]++; });
+  return { n: l.length, avg: l.reduce((a, r) => a + r.r, 0) / l.length, fit, fits: fit.petit + fit.normal + fit.grand };
+}
+
+const once = (o, k, value) => (Object.defineProperty(o, k, { value }), value);
+
+/** Fonce une couleur jusqu'à ce qu'un texte de cette couleur se lise bien sur le fond (contraste 4,5). */
+function readable(hex, bg) {
+  const rgb = (h) => [1, 3, 5].map((i) => parseInt(String(h).slice(i, i + 2), 16) || 0);
+  const L = (c) => c.map((v) => (v /= 255) <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4).reduce((a, v, i) => a + v * [0.2126, 0.7152, 0.0722][i], 0);
+  const b = L(rgb(bg));
+  if (b < 0.4) return hex;
+  let c = rgb(hex);
+  for (let i = 0; i < 30 && (b + 0.05) / (L(c) + 0.05) < 4.6; i++) c = c.map((v) => v * 0.96);
+  return '#' + c.map((v) => Math.round(v).toString(16).padStart(2, '0')).join('');
+}
+
 /** Couleurs de la boutique (choisies dans l'admin) : quelques variables suffisent, le reste en découle. */
 export function applyTheme(t) {
   const st = document.documentElement.style;
+  if (t?.accent) t = { ...t, accent: readable(t.accent, t.bg || '#fbf8f4') };
   for (const k of ['ink', 'accent', 'gold', 'bg']) if (/^#[0-9a-f]{6}$/i.test(t?.[k] || '')) st.setProperty('--' + k, t[k]); else st.removeProperty('--' + k);
 }
 
@@ -114,33 +148,83 @@ export async function loadCatalog(onFresh) {
 }
 
 /* ---------------- Recherche ---------------- */
-function lev1(a, b) { // distance d'édition ≤ 1 ?
-  if (Math.abs(a.length - b.length) > 1) return false;
-  let i = 0, j = 0, d = 0;
-  while (i < a.length && j < b.length) {
-    if (a[i] === b[j]) { i++; j++; continue; }
-    if (++d > 1) return false;
-    if (a.length > b.length) i++; else if (b.length > a.length) j++; else { i++; j++; }
+/** a et b diffèrent-ils d'au plus `max` lettres (faute, oubli, inversion) ? */
+function near(a, b, max) {
+  if (Math.abs(a.length - b.length) > max) return false;
+  let p2 = [], p = Array.from({ length: b.length + 1 }, (_, i) => i);
+  for (let i = 1; i <= a.length; i++) {
+    const c = [i];
+    let best = i;
+    for (let j = 1; j <= b.length; j++) {
+      c[j] = Math.min(p[j] + 1, c[j - 1] + 1, p[j - 1] + (a[i - 1] !== b[j - 1]));
+      if (i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1]) c[j] = Math.min(c[j], p2[j - 2] + 1);
+      best = Math.min(best, c[j]);
+    }
+    if (best > max) return false;
+    p2 = p; p = c;
   }
-  return d + (a.length - i) + (b.length - j) <= 1;
+  return p[b.length] <= max;
 }
-const SYN = { voile: 'hijab', foulard: 'hijab', echarpe: 'hijab', jupe: 'jilbab', fille: 'fillette', enfant: 'fillette', enfants: 'fillette', bebe: 'fillette', priere: 'priere isdal', robe: 'robe', abaya: 'abaya', abayat: 'abaya' };
 
+// Façons d'écrire courantes en Algérie : français, arabe, arabe en lettres latines
+const SYN = {};
+for (const [to, from] of Object.entries({
+  hijab: 'voile foulard echarpe chale tarha hidjab hidjeb hijeb hejab hidjabe حجاب حجابات طرحه شال فولار',
+  jilbab: 'jelbab djilbab djelbab jilbeb jelbeb jupe جلباب جلابيب تنوره',
+  khimar: 'khemar khimare khmar خمار خمارات',
+  abaya: 'abayat abeya abaia abayas abya 3baya عبايه عبايات عباءه',
+  robe: 'roba robba fostan fustan fustane fistan فستان فساتين روب',
+  ensemble: 'tenue completes ensemblat طقم اطقم',
+  isdal: 'priere prieres salat sala isdale sdal اسدال صلاه',
+  fillette: 'fille filles enfant enfants bebe petite bnat bnati bent tofla atfal بنات بنت طفله اطفال',
+  pantalon: 'sarwal serwal seroual سروال بنطلون',
+  sac: 'cabas cartable sakoche حقيبه',
+  epingle: 'epingles aiguille dabous broche دبوس بروش',
+  noir: 'black kahla k7al ka7la اسود سوداء', blanc: 'white bida abyed ابيض بيضاء', beige: 'بيج', rose: 'pink wardi وردي', bordeaux: 'rouge red ahmar احمر عنابي',
+  vert: 'green khadra akhdar اخضر', bleu: 'blue marine zarga azrak ازرق', gris: 'gray grey رمادي', moka: 'marron brun kahwi بني',
+  fete: 'aid eid 3id عيد حفله', mariage: 'mariee 3ers soiree زفاف عرس سهره',
+})) from.split(' ').forEach((w) => { SYN[w] = to; });
+/** 7ijab → hijab, 3abaya → abaya, 5imar → khimar */
+const arabizi = (t) => (/[a-z]/.test(t) && /\d/.test(t) ? t.replace(/7/g, 'h').replace(/3/g, 'a').replace(/5/g, 'kh').replace(/9/g, 'q').replace(/2/g, '').replace(/aa+/g, 'a') : t);
+/** Un mot de la recherche, sous toutes ses formes : [forme, poids] */
+function forms(t) {
+  const l = [t, arabizi(t), SYN[t], SYN[arabizi(t)]];
+  const stem = t.replace(/^ال(?=.{3})/, '').replace(/(es|e|s|x)$/, '');
+  if (stem !== t && stem.length > 2) l.push(stem, SYN[stem]);
+  return [...new Set(l.filter(Boolean))];
+}
+function wordScore(p, t) {
+  for (const x of forms(t)) {
+    if (p._name.includes(x)) return p._name.startsWith(x) ? 6 : 4;
+    if (p._text.includes(x)) return 2;
+  }
+  const a = arabizi(t);
+  if (a.length < 4) return 0;
+  const max = a.length > 6 ? 2 : 1;
+  const words = p._words ||= [...new Set(p._text.split(' ').filter((w) => w.length > 3))];
+  if (words.some((w) => near(w, a, max) || (w.length > a.length && near(w.slice(0, a.length), a, 1)))) return 1;
+  return Object.keys(SYN).some((k) => k.length > 4 && near(k, a, 1) && p._text.includes(SYN[k])) ? 1 : 0;
+}
 export function score(p, q) {
   if (!q) return 1;
-  const toks = q.split(' ').filter(Boolean);
   let sc = 0;
-  for (let t of toks) {
-    const alt = SYN[t];
-    const words = p._text.split(' ');
-    if (p._name.includes(t)) sc += p._name.startsWith(t) ? 6 : 4;
-    else if (p._text.includes(t)) sc += 2;
-    else if (alt && alt.split(' ').some((a) => p._text.includes(a))) sc += 2;
-    else if (t.length > 3 && words.some((w) => lev1(w, t) || (w.length > 4 && lev1(w.slice(0, t.length), t)))) sc += 1;
-    else return 0;
+  for (const t of q.split(' ').filter((x) => x && !STOP.has(x))) {
+    const s = wordScore(p, t);
+    if (!s) return 0;
+    sc += s;
   }
-  return sc;
+  return sc || 1;
 }
+const STOP = new Set('de du des la le les un une et a au pour en avec d l pas في من و مع'.split(' '));
+/** Rien de trouvé avec tous les mots : les articles qui en contiennent le plus. */
+export function closest(q, n = 8) {
+  const toks = norm(q).split(' ').filter((x) => x && !STOP.has(x));
+  return cat.products.filter((p) => p._stock > 0).map((p) => { const s = toks.map((t) => wordScore(p, t)); return { p, k: s.filter(Boolean).length, s: s.reduce((a, b) => a + b, 0) }; })
+    .filter((x) => x.k).sort((a, b) => b.k - a.k || b.s - a.s || (b.p.sold || 0) - (a.p.sold || 0)).slice(0, n).map((x) => x.p);
+}
+
+/** Filtres tirés des caractéristiques du produit (js/attrs.js) */
+const ATTR = { occ: (p) => p.occasions || [], fab: (p) => p._fab, opa: (p) => (p.opacity ? [p.opacity] : []), cut: (p) => (p.cut ? [p.cut] : []), len: (p) => (p.length ? [p.length] : []) };
 
 export function query(f = {}) {
   const q = norm(f.q || '');
@@ -158,6 +242,11 @@ export function query(f = {}) {
     const cs = f.color.split(',');
     list = list.filter((x) => (x.p.colors || []).some((c) => cs.includes(c.name)));
   }
+  for (const [k, get] of Object.entries(ATTR)) {
+    if (!f[k]) continue;
+    const vs = f[k].split(',');
+    list = list.filter((x) => get(x.p).some((v) => vs.includes(v)));
+  }
   if (f.min) list = list.filter((x) => x.p.price >= Number(f.min));
   if (f.max) list = list.filter((x) => x.p.price <= Number(f.max));
   if (f.promo) list = list.filter((x) => x.p._disc > 0);
@@ -170,6 +259,7 @@ export function query(f = {}) {
     'prix-desc': (a, b) => b.p.price - a.p.price,
     populaires: (a, b) => (b.p.sold || 0) - (a.p.sold || 0),
     remises: (a, b) => b.p._disc - a.p._disc,
+    avis: (a, b) => (b.p._rate ? b.p._rate.avg - 1 / b.p._rate.n : 0) - (a.p._rate ? a.p._rate.avg - 1 / a.p._rate.n : 0),
     az: (a, b) => a.p.name.localeCompare(b.p.name, 'fr'),
   };
   const sort = f.sort || (q ? 'pertinence' : 'nouveautes');
@@ -181,8 +271,10 @@ export function query(f = {}) {
 
 export function facets(products) {
   const sizes = new Map(), colors = new Map(), cats = new Map();
+  const attr = Object.fromEntries(Object.keys(ATTR).map((k) => [k, new Map()]));
   let min = Infinity, max = 0;
   for (const p of products) {
+    for (const k in ATTR) for (const v of ATTR[k](p)) attr[k].set(v, (attr[k].get(v) || 0) + 1);
     cats.set(p.category, (cats.get(p.category) || 0) + 1);
     for (const s of p.sizes || []) sizes.set(s.label, (sizes.get(s.label) || 0) + 1);
     for (const c of p.colors || []) if (!colors.has(c.name)) colors.set(c.name, c.hex);
@@ -194,7 +286,7 @@ export function facets(products) {
     if (ia >= 0 && ib >= 0) return ia - ib;
     return (parseInt(a) || 999) - (parseInt(b) || 999) || a.localeCompare(b);
   });
-  return { sizes: sizeList, colors: [...colors.entries()], cats, min: min === Infinity ? 0 : min, max };
+  return { sizes: sizeList, colors: [...colors.entries()], cats, attr, min: min === Infinity ? 0 : min, max };
 }
 
 export function related(p, n = 8) {

@@ -6,7 +6,7 @@ let fbp = null;
 function fb() {
   if (!fbp) {
     fbp = Promise.all([import(`${CONFIG.firebaseSdk}/firebase-app.js`), import(`${CONFIG.firebaseSdk}/firebase-firestore.js`)]).then(([a, fs]) => {
-      const app = a.initializeApp(firebaseConfig);
+      const app = a.getApps()[0] || a.initializeApp(firebaseConfig);
       return { fs, db: fs.getFirestore(app) };
     });
   }
@@ -25,22 +25,35 @@ export async function placeOrder(order) {
     await new Promise((r) => setTimeout(r, 600));
     return order.id;
   }
-  const { fs, db } = await fb().catch((e) => { fbp = null; throw e; });
-  await fs.setDoc(fs.doc(db, colPath('orders'), order.id), { ...order, createdAt: fs.serverTimestamp() });
+  if (navigator.onLine === false) throw new Error('hors ligne');
+  const { fs, db } = await soon(fb()).catch((e) => { fbp = null; throw e; });
+  const ref = fs.doc(db, colPath('orders'), order.id);
+  try {
+    await soon(fs.setDoc(ref, { ...order, createdAt: fs.serverTimestamp() }));
+  } catch (e) {
+    // Un essai précédent est peut-être arrivé sans que la réponse nous parvienne : le même numéro est alors refusé.
+    if (e.code === 'permission-denied' && (await soon(fs.getDoc(ref)).catch(() => null))?.exists()) return order.id;
+    // Sans réponse, Firestore garderait l'envoi en attente : on l'abandonne pour repartir proprement au prochain essai.
+    if (e.slow) { fbp = null; fs.terminate(db).catch(() => {}); }
+    throw e;
+  }
   return order.id;
 }
+/** Sur un réseau coupé, Firestore attend sans fin et sans erreur : on rend la main au bout de 15 secondes. */
+const soon = (p, ms = 15000) => Promise.race([p, new Promise((_, no) => setTimeout(() => no(Object.assign(new Error('pas de réponse'), { slow: true })), ms))]);
 
 /** Suivi : lecture ponctuelle d'UNE commande, uniquement à la demande de la cliente. */
 export async function getOrder(code) {
   code = String(code || '').trim().toUpperCase();
   if (!code) return null;
   if (!firebaseConfig) return demoCol('orders')[code] || null;
-  const { fs, db } = await fb();
   try {
-    const snap = await fs.getDoc(fs.doc(db, colPath('orders'), code));
+    const { fs, db } = await soon(fb());
+    const snap = await soon(fs.getDoc(fs.doc(db, colPath('orders'), code)));
     return snap.exists() ? snap.data() : null;
-  } catch {
-    return null;
+  } catch (e) {
+    console.warn(e);
+    return undefined; // pas de réponse : à ne pas confondre avec « commande introuvable »
   }
 }
 
@@ -53,6 +66,7 @@ export async function sendMessage(msg) {
     demoSave('messages', all);
     return;
   }
-  const { fs, db } = await fb();
-  await fs.addDoc(fs.collection(db, colPath('messages')), { ...data, createdAt: fs.serverTimestamp() });
+  if (navigator.onLine === false) throw new Error('hors ligne');
+  const { fs, db } = await soon(fb()).catch((e) => { fbp = null; throw e; });
+  await soon(fs.addDoc(fs.collection(db, colPath('messages')), { ...data, createdAt: fs.serverTimestamp() }));
 }
