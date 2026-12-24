@@ -926,3 +926,4 @@ body:not(.ready) .footer { visibility: hidden; }
   .js [data-reveal], .js .grid > .card, .js .cat-tile { opacity: 1; transform: none; }
   *, *::before, *::after { animation-duration: .01ms !important; transition: none !important; scroll-behavior: auto !important; }
 }
+.co-fail { margin-top: 12px; padding: 14px 16px; border-radius: 14px; background: var(--soft); text-align: center; } .co-fail p { margin: 4px 0 10px; font-size: 14px; color: var(--ink-2); }

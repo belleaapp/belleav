@@ -1,6 +1,6 @@
 // Écritures client vers Firebase : commandes + messages de contact (SDK chargé uniquement au moment de commander)
 import { firebaseConfig, CONFIG, colPath } from './config.js';
-import { readLS, writeLS } from './utils.js';
+import { readLS, writeLS, digits } from './utils.js';
 
 let fbp = null;
 function fb() {
@@ -44,7 +44,7 @@ const soon = (p, ms = 15000) => Promise.race([p, new Promise((_, no) => setTimeo
 
 /** Suivi : lecture ponctuelle d'UNE commande, uniquement à la demande de la cliente. */
 export async function getOrder(code) {
-  code = String(code || '').trim().toUpperCase();
+  code = digits(code).toUpperCase().replace(/[^A-Z0-9]/g, '').replace(/^([A-Z]{2,4})([A-Z0-9]{8})$/, '$1-$2'); // « so aaaa1111 », tiret oublié
   if (!code) return null;
   if (!firebaseConfig) return demoCol('orders')[code] || null;
   try {

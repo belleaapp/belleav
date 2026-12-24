@@ -58,16 +58,18 @@ export async function sha256(text) {
 }
 export const promoHash = (code) => sha256('belleav:' + String(code).trim().toUpperCase());
 
-/** Code de commande lisible et difficile à deviner : BV-7K3P9Q2X (préfixe propre à chaque boutique) */
-export function genOrderCode(prefix = 'BV') {
+/** Code de commande lisible et difficile à deviner : SO-7K3P9Q2X (préfixe propre à chaque boutique) */
+export function genOrderCode(prefix = 'SO') {
   const A = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
   const r = crypto.getRandomValues(new Uint8Array(8));
   return prefix + '-' + [...r].map((b) => A[b % A.length]).join('');
 }
 
+/** Chiffres arabes (٠-٩, ۰-۹) écrits par certains claviers → 0-9 */
+export const digits = (s) => String(s || '').replace(/[٠-٩۰-۹]/g, (d) => d.charCodeAt(0) & 15);
 /** Téléphone algérien : 05/06/07 + 8 chiffres (accepte +213 / 00213) */
 export function cleanPhone(p) {
-  let s = String(p || '').replace(/[^\d+]/g, '');
+  let s = digits(p).replace(/[^\d+]/g, '');
   if (s.startsWith('+213')) s = '0' + s.slice(4);
   else if (s.startsWith('00213')) s = '0' + s.slice(5);
   else if (s.startsWith('213') && s.length === 12) s = '0' + s.slice(3);

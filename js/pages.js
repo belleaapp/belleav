@@ -9,7 +9,7 @@ import { cat, query } from './catalog.js';
 import { reveal, petals } from './motion.js';
 import { cart, wishlist, customer, place } from './store.js';
 import { fmt, toast, go } from './ui.js';
-import { grid, rail, cartLines, totals, freeBar, lineHtml, bindLines, waLink, STATUS, getPromo, shipHtml, wilayaOptions, etaHtml, shoeGuide } from './components.js';
+import { grid, rail, cartLines, totals, freeBar, lineHtml, bindLines, waLink, STATUS, getPromo, shipHtml, wilayaOptions, etaHtml, shoeGuide, hasWa } from './components.js';
 import { placeOrder, getOrder, sendMessage, warmUp } from './orders.js';
 import { view, shopName, title, nl2p, crumbs, fitsOf, notFound } from './views.js';
 
@@ -216,6 +216,17 @@ export function checkout() {
   form.addEventListener('submit', (e) => { e.preventDefault(); submit(); });
   drawTypes(); drawSum();
 
+  /** L'envoi a échoué : la commande peut partir autrement, déjà rédigée. WhatsApp garde le message même sans réseau. */
+  const otherWay = (o) => {
+    $('#coFail')?.remove();
+    if (!hasWa()) return;
+    const da = (n) => `${Math.round(n)} DA`, c = o.customer;
+    const text = [`Bonjour ${shopName()}, je souhaite passer cette commande (réf. ${o.id}) :`, ...o.items.map((i) => `- ${i.qty} x ${i.name}${i.color || i.size ? ` (${[i.color, i.size].filter(Boolean).join(', ')})` : ''} : ${da(i.price * i.qty)}`),
+      ...(o.discount ? [`Code ${o.promoCode} : -${da(o.discount)}`] : []), `Livraison ${o.delivery.type === 'desk' ? 'au bureau' : 'à domicile'} : ${o.delivery.price ? da(o.delivery.price) : 'offerte'}`, `Total : ${da(o.total)}`, '',
+      ...[`${c.firstName} ${c.lastName}`, c.phone + (c.phone2 ? ' / ' + c.phone2 : ''), `${c.wilayaName}, ${c.commune}`, c.address, c.notes].filter(Boolean)].join('\n');
+    $('#placeBtn').insertAdjacentHTML('afterend', `<div class="co-fail" id="coFail" role="status"><b>Ça ne passe toujours pas ?</b><p>Envoyez-nous la même commande par WhatsApp, elle est déjà rédigée.</p><a class="btn btn-ghost btn-block" target="_blank" rel="noopener" href="${esc(waLink(text))}">${I.whatsapp} Envoyer par WhatsApp</a></div>`);
+  };
+
   let busy = false;
   async function submit() {
     if (busy) return;
@@ -252,7 +263,7 @@ export function checkout() {
     // Même commande réessayée (réseau coupé, onglet fermé) : même numéro, donc jamais deux envois. On ne garde qu'une empreinte.
     let sig = 5381; for (const ch of JSON.stringify([order.customer, order.delivery, order.items, order.total])) sig = (sig * 33 + ch.codePointAt(0)) % 9007199254740;
     const pend = readLS('bv_pending', null);
-    order.id = pend?.sig === sig && Date.now() - pend.at < 6 * 36e5 ? pend.id : genOrderCode(cat.site.prefix || 'BV');
+    order.id = pend?.sig === sig && Date.now() - pend.at < 6 * 36e5 ? pend.id : genOrderCode(cat.site.prefix || 'SO');
     writeLS('bv_pending', { id: order.id, sig, at: Date.now() });
     busy = true;
     const btn = $('#placeBtn');
@@ -260,20 +271,24 @@ export function checkout() {
     btn.disabled = bar.disabled = true; btn.innerHTML = '<span class="spinner"></span> Envoi en cours…'; bar.innerHTML = '<span class="spinner"></span>';
     try {
       await placeOrder(order);
-      if (d.remember) customer.set({ fullName: d.fullName, phone: d.phone, phone2: d.phone2, wilaya: d.wilaya, commune: d.commune, address: d.address, type: state.type });
-      else customer.set({});
-      customer.addOrder({ id: order.id, total: order.total, at: Date.now(), phone: order.customer.phone });
-      sessionStorage.setItem('bv_last_order', JSON.stringify(order));
-      sessionStorage.removeItem('bv_draft'); delLS('bv_pending');
-      cart.clear();
-      delLS('bv_promo');
-      go('/merci/' + order.id);
     } catch (err) {
       console.error(err);
       toast(navigator.onLine === false ? 'Vous êtes hors ligne. Votre commande est gardée : réessayez dès que la connexion revient.' : "La commande n'est pas partie. Réessayez : rien n'est perdu et elle ne sera pas envoyée deux fois.", { type: 'err', ms: 7000 });
       btn.disabled = bar.disabled = false; btn.textContent = bar.textContent = 'Réessayer';
       busy = false;
+      return otherWay(order);
     }
+    // La commande est enregistrée : un souci de mémoire du téléphone ne doit plus afficher d'erreur
+    try {
+      if (d.remember) customer.set({ fullName: d.fullName, phone: d.phone, phone2: d.phone2, wilaya: d.wilaya, commune: d.commune, address: d.address, type: state.type });
+      else customer.set({});
+      customer.addOrder({ id: order.id, total: order.total, at: Date.now(), phone: order.customer.phone });
+      sessionStorage.setItem('bv_last_order', JSON.stringify(order));
+      sessionStorage.removeItem('bv_draft'); delLS('bv_pending');
+    } catch (err) { console.warn(err); }
+    cart.clear();
+    delLS('bv_promo');
+    go('/merci/' + order.id);
   }
   return { destroy: () => document.body.classList.remove('focus-mode') };
 }
@@ -339,7 +354,7 @@ export function track(ctx) {
   const mine = customer.orders();
   view().innerHTML = `<div class="container narrow">${crumbs([['Suivi de commande']])}<h1>Suivre ma commande</h1>
     <form class="card-box track-form" id="trackForm">
-      <label class="field"><span>Numéro de commande</span><input name="code" placeholder="${esc(cat.site.prefix || 'BV')}-XXXXXXXX" value="${esc(code)}" required autocapitalize="characters" autocomplete="off" spellcheck="false"></label>
+      <label class="field"><span>Numéro de commande</span><input name="code" placeholder="${esc(cat.site.prefix || 'SO')}-XXXXXXXX" value="${esc(code)}" required autocapitalize="characters" autocomplete="off" spellcheck="false"></label>
       <label class="field"><span>Téléphone utilisé</span><input name="phone" type="tel" inputmode="tel" placeholder="05XX XX XX XX" value="${esc(mine.find((o) => o.id === code)?.phone || '')}" required></label>
       <button class="btn btn-dark">${I.search} Rechercher</button>
     </form>

@@ -9,7 +9,7 @@ const CACHE = 'bv_catalog_cache';
 export const cat = { data: null, products: [], byId: new Map(), bySlug: new Map(), cats: new Map(), settings: {}, site: {}, groups: [] };
 
 const DEFAULT_SITE = {
-  id: 'main', name: 'Soumi-Store', logo: ['Soumi', 'Store'], gender: 'f', prefix: 'BV',
+  id: 'main', name: 'Soumi-Store', logo: ['Soumi', 'Store'], gender: 'f', prefix: 'SO',
   groups: [
     { id: 'femme', label: 'Femme' },
     { id: 'enfant', label: 'Fillettes', title: 'Espace Fillettes', text: 'Des tenues douces et modestes de 2 à 12 ans, assorties à maman.' },
