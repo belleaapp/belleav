@@ -58,8 +58,8 @@ export async function sha256(text) {
 }
 export const promoHash = (code) => sha256('belleav:' + String(code).trim().toUpperCase());
 
-/** Code de commande lisible et difficile à deviner : SO-7K3P9Q2X (préfixe propre à chaque boutique) */
-export function genOrderCode(prefix = 'SO') {
+/** Code de commande lisible et difficile à deviner : BV-7K3P9Q2X (préfixe propre à chaque boutique) */
+export function genOrderCode(prefix = 'BV') {
   const A = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
   const r = crypto.getRandomValues(new Uint8Array(8));
   return prefix + '-' + [...r].map((b) => A[b % A.length]).join('');

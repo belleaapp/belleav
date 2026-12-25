@@ -263,7 +263,8 @@ export function checkout() {
     // Même commande réessayée (réseau coupé, onglet fermé) : même numéro, donc jamais deux envois. On ne garde qu'une empreinte.
     let sig = 5381; for (const ch of JSON.stringify([order.customer, order.delivery, order.items, order.total])) sig = (sig * 33 + ch.codePointAt(0)) % 9007199254740;
     const pend = readLS('bv_pending', null);
-    order.id = pend?.sig === sig && Date.now() - pend.at < 6 * 36e5 ? pend.id : genOrderCode(cat.site.prefix || 'SO');
+    const px = cat.site.prefix || 'BV'; // les règles Firestore publiées contrôlent ce préfixe
+    order.id = pend?.sig === sig && Date.now() - pend.at < 6 * 36e5 && String(pend.id).startsWith(px + '-') ? pend.id : genOrderCode(px);
     writeLS('bv_pending', { id: order.id, sig, at: Date.now() });
     busy = true;
     const btn = $('#placeBtn');
@@ -354,7 +355,7 @@ export function track(ctx) {
   const mine = customer.orders();
   view().innerHTML = `<div class="container narrow">${crumbs([['Suivi de commande']])}<h1>Suivre ma commande</h1>
     <form class="card-box track-form" id="trackForm">
-      <label class="field"><span>Numéro de commande</span><input name="code" placeholder="${esc(cat.site.prefix || 'SO')}-XXXXXXXX" value="${esc(code)}" required autocapitalize="characters" autocomplete="off" spellcheck="false"></label>
+      <label class="field"><span>Numéro de commande</span><input name="code" placeholder="${esc(cat.site.prefix || 'BV')}-XXXXXXXX" value="${esc(code)}" required autocapitalize="characters" autocomplete="off" spellcheck="false"></label>
       <label class="field"><span>Téléphone utilisé</span><input name="phone" type="tel" inputmode="tel" placeholder="05XX XX XX XX" value="${esc(mine.find((o) => o.id === code)?.phone || '')}" required></label>
       <button class="btn btn-dark">${I.search} Rechercher</button>
     </form>

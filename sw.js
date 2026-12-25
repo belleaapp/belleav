@@ -1,6 +1,6 @@
 // Service worker Soumi-Store : application installable, ouverture immédiate, consultation hors ligne.
 // À chaque nouvelle version du site : changer V (le cache est alors refait d'un bloc).
-const V = 'soumistore-v10';
+const V = 'soumistore-v11';
 const PICS = 'soumistore-photos';
 const SHELL = ['./', 'index.html', 'css/style.css', 'js/app.js', 'js/ui.js', 'js/motion.js', 'js/views.js', 'js/pages.js', 'js/components.js', 'js/catalog.js', 'js/store.js', 'js/utils.js', 'js/icons.js', 'js/wilayas.js', 'js/config.js', 'js/orders.js', 'js/legal.js', 'js/attrs.js', 'js/i18n.js', 'js/ar.js', 'fonts/cormorant.woff2', 'fonts/jost.woff2', 'manifest.webmanifest', 'icons/icon.svg', 'icons/icon-192.png'];
 
