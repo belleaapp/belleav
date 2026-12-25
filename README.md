@@ -32,23 +32,22 @@ En mode démo, tout est stocké dans le navigateur. Les deux sites partagent les
 ## 2. Architecture : comment le client ne provoque aucune lecture
 
 ```
- ADMIN (connecté)                          FIREBASE                          BOUTIQUE (cliente)
- ───────────────                           ────────                          ──────────────────
- Produits, catégories,  ── écrit ──►  Firestore (products, categories,
- promos, paramètres                   promos, settings)
+ ADMIN (connecté)                       FIREBASE                        SITE GITHUB PAGES
+ ───────────────                        ────────                        ─────────────────
+ Produits, catégories,  ── écrit ──►  Firestore (privé)
+ promos, paramètres
         │
-        └── « Publier » ── génère ──►  Storage : catalog/catalog.js  ◄── lu via <script> ── Catalogue, recherche,
-                                       (+ catalog.json)                  (fichier statique,     filtres, tri, fiches
-                                                                          0 lecture Firestore)  produit, panier
- Commandes (temps réel) ◄── lit ───   Firestore : orders  ◄──────── crée uniquement ─────── Validation de la commande
- Messages               ◄── lit ───   Firestore : messages ◄─────── crée uniquement ─────── Formulaire de contact
+        └── « Publier » ─────────────────────────────────────────►  data/catalog.json, media/…
+                                                                              │
+ Commandes, messages    ◄── lit ───   Firestore  ◄── crée seulement ── Boutique (cliente)
 ```
 
-- **Le catalogue** est un fichier statique publié par l'admin. La boutique le télécharge comme n'importe quelle image : **aucune lecture Firestore**, quel que soit le nombre de visiteuses. Il est mis en cache dans le navigateur (affichage instantané), puis rafraîchi en arrière-plan.
-- **Publication automatique** (activée par défaut) : chaque modification (produit, stock, prix, catégorie, promo, paramètres) est mise en ligne environ 3 secondes après. Un bouton « Publier » et un indicateur d'état restent disponibles.
+- **Le catalogue** est un fichier du site, remplacé à chaque publication depuis l'admin. La boutique le télécharge comme une image : **aucune lecture Firestore ni Storage**, quel que soit le nombre de visites. Il est gardé dans le navigateur (affichage immédiat), puis vérifié en arrière-plan.
+- **Publication automatique** (activée par défaut) : les modifications rapprochées partent ensemble, environ 40 secondes après la dernière. Les simples mouvements de stock sont regroupés sur 10 minutes au plus. GitHub Pages met ensuite le site à jour en une minute environ. Le bouton « Publier » envoie tout de suite.
 - **Les clientes n'écrivent que** des commandes et des messages (création seule, contenu validé par les règles).
 - **Suivi de commande** : seule exception, une lecture ponctuelle d'**un seul** document, déclenchée par la cliente avec son numéro (non devinable) et son téléphone.
-- **Codes promo** publiés sous forme chiffrée (SHA-256) : ils ne sont pas lisibles dans le code de la boutique.
+- **Codes promo** publiés sous forme d'empreinte (SHA-256) : ils ne sont pas lisibles dans le code de la boutique. Un code « première commande » ou « une fois » est refusé sur un appareil qui a déjà commandé ; l'admin vérifie ensuite le numéro de téléphone.
+- **Commandes en double ou fausses** : la même commande renvoyée dans les 24 heures, ou la cinquième en une heure, demande une confirmation. Un champ invisible arrête les robots simples.
 
 ### Langues, avis, retours en stock
 
@@ -63,41 +62,19 @@ En mode démo, tout est stocké dans le navigateur. Les deux sites partagent les
 ## 3. Brancher Firebase (quand vous êtes prêt)
 
 1. **Créer le projet** sur https://console.firebase.google.com → *Ajouter un projet*.
-2. **Passer au forfait Blaze** (paiement à l'usage, avec un quota gratuit généreux). Il est obligatoire depuis 2024 pour utiliser Cloud Storage (photos + catalogue). Pour une petite boutique, le coût reste en général nul ou quasi nul.
+2. **Rester sur le forfait gratuit (Spark)** : aucune carte bancaire. Firebase Storage n'est pas utilisé, les photos et le catalogue sont sur GitHub.
 3. **Activer les services** :
    - *Authentication* → Méthode de connexion → **E-mail/Mot de passe**, puis *Utilisateurs* → *Ajouter un utilisateur* (votre compte admin).
    - *Firestore Database* → Créer (région `europe-west`, mode production).
-   - *Storage* → Commencer.
 4. **Déclarer l'administratrice** : Firestore → *Commencer une collection* `admins` → ID du document = **UID** de l'utilisateur (visible dans Authentication), avec un champ libre, par ex. `email`. Astuce : si vous vous connectez à l'admin avant cette étape, l'UID s'affiche à l'écran avec un bouton pour le copier.
 5. **Coller la configuration Web** (Paramètres du projet → Vos applications → `</>` Web) dans les **deux** fichiers :
-   - `js/config.js` → `export const firebaseConfig = { ... }`
-   - `admin/js/config.js` → même objet
-6. **Déployer les règles et les sites** (avec [Firebase CLI](https://firebase.google.com/docs/cli)) :
-
-   Remplacez `VOTRE-ID-DE-PROJET` dans `.firebaserc`, puis lancez :
-
-   ```bash
-   npm install -g firebase-tools
-   ```
-
-   ```bash
-   firebase login
-   ```
-
-   ```bash
-   firebase hosting:sites:create VOTRE-ID-DE-PROJET-admin
-   ```
-
-   ```bash
-   firebase deploy
-   ```
-
-   La boutique sera accessible sur `https://VOTRE-ID-DE-PROJET.web.app`, et l'admin sur `https://VOTRE-ID-DE-PROJET-admin.web.app`.
-   Au premier déploiement de `storage.rules`, la CLI vous demande d'autoriser Storage à lire Firestore (nécessaire pour vérifier le statut admin) : acceptez.
+   - `js/config.js` de ce dépôt → `export const firebaseConfig = { ... }`
+   - `js/config.js` du dépôt `soumi-store-admin` → même objet
+6. **Publier les règles** : Firestore → *Règles*, collez le contenu de `firestore.rules`, puis *Publier*.
 7. **Premier remplissage** : dans l'admin, *Paramètres → Données & sauvegarde → Importer les exemples* (43 produits de démonstration), ou créez directement vos propres produits. Le catalogue est publié automatiquement.
-8. Dans `admin/js/config.js`, renseignez `SHOP_URL` avec l'adresse de la boutique (pour les liens « Voir sur la boutique »).
+8. Dans `js/config.js` de l'admin, renseignez `SHOP_URL` avec l'adresse de la boutique (pour les liens « Voir sur la boutique »).
 
-> **Sans Firebase Storage (donc sans carte bancaire)** : dans l'admin, *Boutiques → Mise en ligne*, connectez GitHub. Le catalogue (`data/…json`) et les photos (`media/…`) sont envoyés dans ce dépôt, et GitHub Pages met le site à jour en une minute environ.
+9. **Mise en ligne** : dans l'admin, *Boutiques → Mise en ligne*, connectez GitHub. Le catalogue (`data/…json`) et les photos (`media/…`) sont envoyés dans ce dépôt.
 
 ---
 

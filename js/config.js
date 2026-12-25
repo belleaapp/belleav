@@ -18,8 +18,7 @@ export const STORE = globalThis.__BV_STORE || 'main';
 export const colPath = (col) => (STORE === 'main' ? col : `boutiques/${STORE}/${col}`);
 
 export const CONFIG = {
-  // Adresse forcée du catalogue. null = automatique : le fichier publié sur GitHub (data/…json),
-  // ou celui de Firebase Storage s'il est plus récent.
+  // Adresse forcée du catalogue. null = le fichier du site publié par l'admin (data/…json).
   catalogUrl: null,
   firebaseSdk: 'https://www.gstatic.com/firebasejs/10.12.2',
   pageSize: 24,

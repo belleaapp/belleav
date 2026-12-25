@@ -1,4 +1,4 @@
-// Catalogue : chargé depuis le fichier publié par l'admin (Firebase Storage / Hosting).
+// Catalogue : le fichier data/catalog.json du site, publié par l'admin.
 // Le client ne fait AUCUNE lecture Firestore pour afficher les produits.
 import { firebaseConfig, CONFIG, STORE } from './config.js';
 import { norm, readLS, writeLS, totalStock, discountPct } from './utils.js';
@@ -94,45 +94,14 @@ export function applyTheme(t) {
   for (const k of ['ink', 'accent', 'gold', 'bg']) if (/^#[0-9a-f]{6}$/i.test(t?.[k] || '')) st.setProperty('--' + k, t[k]); else st.removeProperty('--' + k);
 }
 
-function storageUrl(file) {
-  const b = firebaseConfig.storageBucket;
-  return `https://firebasestorage.googleapis.com/v0/b/${b}/o/${encodeURIComponent('catalog/' + file)}?alt=media`;
-}
-
-// Chargement via <script> : aucune configuration CORS nécessaire sur le bucket
-function loadScript(url) {
-  return new Promise((res, rej) => {
-    delete window.__BELLEAV_CATALOG__;
-    const s = document.createElement('script');
-    s.src = url + (url.includes('?') ? '&' : '?') + 't=' + Math.floor(Date.now() / 60000);
-    s.onload = () => (window.__BELLEAV_CATALOG__ ? res(window.__BELLEAV_CATALOG__) : rej(new Error('catalogue vide')));
-    s.onerror = () => rej(new Error('catalogue introuvable'));
-    document.head.appendChild(s);
-    setTimeout(() => { s.remove(); rej(new Error('catalogue trop lent')); }, 3000);
-  });
-}
-
-async function fetchFresh(early) {
-  if (CONFIG.catalogUrl) {
-    if (CONFIG.catalogUrl.endsWith('.js')) return loadScript(CONFIG.catalogUrl);
-    return (await fetch(CONFIG.catalogUrl, { cache: 'no-cache' })).json();
-  }
-  const name = STORE === 'main' ? 'catalog' : STORE;
-  const file = () => (window.__BV_FILE || fetch(`data/${name}.json`, { cache: 'no-cache' }).then((r) => (r.ok ? r.json() : null)).catch(() => null));
-  if (!firebaseConfig) {
-    const demo = readLS('bv_demo_catalog', null); // publié depuis l'admin en mode démo (même navigateur)
-    const d = demo || (await file());
-    if (!d) throw new Error('catalogue introuvable');
-    return d;
-  }
-  // Fichier du site d'abord (même serveur, le plus rapide). S'il a été publié par l'admin, il fait foi.
-  const local = await file();
-  if (local?.via === 'github') return local;
-  if (local) early(local); // affiché tout de suite : la vérification ci-dessous ne doit pas faire attendre
-  const r = await loadScript(storageUrl(name + '.js')).catch(() => null);
-  if (r && (!local || r.publishedAt >= local.publishedAt)) return r;
-  if (!local) throw new Error('catalogue introuvable');
-  return local;
+/** Le catalogue est un fichier du site, mis à jour à chaque mise en ligne depuis l'admin. Firebase n'est jamais interrogé pour les produits. */
+async function fetchFresh() {
+  const demo = !firebaseConfig && !CONFIG.catalogUrl && readLS('bv_demo_catalog', null); // publié depuis l'admin en mode démo (même navigateur)
+  if (demo) return demo;
+  const get = (u) => fetch(u, { cache: 'no-cache' }).then((r) => (r.ok ? r.json() : null)).catch(() => null);
+  const d = await (CONFIG.catalogUrl ? get(CONFIG.catalogUrl) : window.__BV_FILE || get(`data/${STORE === 'main' ? 'catalog' : STORE}.json`));
+  if (!d) throw new Error('catalogue introuvable');
+  return d;
 }
 
 /** Affiche immédiatement le cache, puis rafraîchit en arrière-plan. */
@@ -147,11 +116,9 @@ export async function loadCatalog(onFresh) {
     if (shown) onFresh?.();
     shown = d;
   };
-  let first;
-  const ready = new Promise((r) => (first = r));
-  const p = fetchFresh((d) => { if (!cached) { show(d); first(); } }).then(show);
+  const p = fetchFresh().then(show);
   if (cached) p.catch((e) => console.warn(e));
-  else await Promise.race([ready, p]);
+  else await p;
 }
 
 /* ---------------- Recherche ---------------- */

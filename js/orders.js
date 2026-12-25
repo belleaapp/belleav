@@ -42,15 +42,19 @@ export async function placeOrder(order) {
 /** Sur un réseau coupé, Firestore attend sans fin et sans erreur : on rend la main au bout de 15 secondes. */
 const soon = (p, ms = 15000) => Promise.race([p, new Promise((_, no) => setTimeout(() => no(Object.assign(new Error('pas de réponse'), { slow: true })), ms))]);
 
+const seen = new Map(); // la même commande redemandée dans la minute n'est pas relue
 /** Suivi : lecture ponctuelle d'UNE commande, uniquement à la demande de la cliente. */
 export async function getOrder(code) {
   code = digits(code).toUpperCase().replace(/[^A-Z0-9]/g, '').replace(/^([A-Z]{2,4})([A-Z0-9]{8})$/, '$1-$2'); // « so aaaa1111 », tiret oublié
   if (!code) return null;
   if (!firebaseConfig) return demoCol('orders')[code] || null;
+  if (Date.now() - seen.get(code)?.at < 6e4) return seen.get(code).o;
   try {
     const { fs, db } = await soon(fb());
     const snap = await soon(fs.getDoc(fs.doc(db, colPath('orders'), code)));
-    return snap.exists() ? snap.data() : null;
+    const o = snap.exists() ? snap.data() : null;
+    if (o) seen.set(code, { at: Date.now(), o });
+    return o;
   } catch (e) {
     console.warn(e);
     return undefined; // pas de réponse : à ne pas confondre avec « commande introuvable »

@@ -1,10 +1,10 @@
 // Composants métier réutilisables : carte produit, bloc d'achat, panier, totaux
-import { esc, productImages, readLS, imageForColor, thumb, phoneOk, cleanPhone } from './utils.js';
+import { esc, productImages, readLS, delLS, imageForColor, thumb, phoneOk, cleanPhone } from './utils.js';
 import { WILAYAS, feesFor } from './wilayas.js';
 import { I } from './icons.js';
 import { cat, complements } from './catalog.js';
 import { flyToCart } from './motion.js';
-import { cart, wishlist, place } from './store.js';
+import { cart, wishlist, place, customer } from './store.js';
 import { fmt, toast, go } from './ui.js';
 import { lang } from './i18n.js';
 import { OPACITY, CUT, LENGTH, OCCASIONS, TYPES, HEEL, footMax, labelOf } from './attrs.js';
@@ -278,7 +278,16 @@ export function cartLines() {
     .filter(Boolean);
 }
 
-export function getPromo() { return readLS('bv_promo', null); }
+/** Ce code ne peut pas (ou plus) servir ici : la raison, ou ''. L'admin vérifie ensuite le numéro de téléphone. */
+export const promoBlock = (pr) => (pr.expiresAt && pr.expiresAt < Date.now() ? 'Code promo invalide ou expiré' : pr.first && customer.orders().length ? 'Ce code est réservé à la première commande' : pr.once && readLS('bv_promos_used', []).includes(pr.hash) ? 'Vous avez déjà utilisé ce code' : '');
+/** Code gardé dans le panier, tant qu'il est encore en ligne : un code retiré ou épuisé ne donne plus rien. */
+export function getPromo() {
+  const kept = readLS('bv_promo', null); if (!kept || !cat.data) return null;
+  const pr = (cat.data?.promos || []).find((x) => x.hash === kept.hash);
+  if (pr && !promoBlock(pr)) return { ...pr, code: kept.code };
+  delLS('bv_promo');
+  return null;
+}
 
 export function totals({ lines, wilaya, type = 'home', promo = getPromo() }) {
   const s = cat.settings;

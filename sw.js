@@ -1,6 +1,6 @@
 // Service worker Soumi-Store : application installable, ouverture immédiate, consultation hors ligne.
 // À chaque nouvelle version du site : changer V (le cache est alors refait d'un bloc).
-const V = 'soumistore-v11';
+const V = 'soumistore-v12';
 const PICS = 'soumistore-photos';
 const SHELL = ['./', 'index.html', 'css/style.css', 'js/app.js', 'js/ui.js', 'js/motion.js', 'js/views.js', 'js/pages.js', 'js/components.js', 'js/catalog.js', 'js/store.js', 'js/utils.js', 'js/icons.js', 'js/wilayas.js', 'js/config.js', 'js/orders.js', 'js/legal.js', 'js/attrs.js', 'js/i18n.js', 'js/ar.js', 'fonts/cormorant.woff2', 'fonts/jost.woff2', 'manifest.webmanifest', 'icons/icon.svg', 'icons/icon-192.png'];
 
@@ -38,7 +38,7 @@ self.addEventListener('fetch', (e) => {
   const path = same ? u.pathname.slice(scope.pathname.length) : '';
 
   // Photos : leur nom change quand la photo change, le cache suffit
-  if ((same && /^media\//.test(path)) || (r.destination === 'image' && /firebasestorage|storage\.googleapis/.test(u.host))) {
+  if (same && /^media\//.test(path)) {
     e.respondWith(caches.match(r).then((x) => x || fetch(r).then((res) => put(e, PICS, r, res))));
     return;
   }

@@ -9,7 +9,7 @@ import { cat, query } from './catalog.js';
 import { reveal, petals } from './motion.js';
 import { cart, wishlist, customer, place } from './store.js';
 import { fmt, toast, go } from './ui.js';
-import { grid, rail, cartLines, totals, freeBar, lineHtml, bindLines, waLink, STATUS, getPromo, shipHtml, wilayaOptions, etaHtml, shoeGuide, hasWa } from './components.js';
+import { grid, rail, cartLines, totals, freeBar, lineHtml, bindLines, waLink, STATUS, getPromo, promoBlock, shipHtml, wilayaOptions, etaHtml, shoeGuide, hasWa } from './components.js';
 import { placeOrder, getOrder, sendMessage, warmUp } from './orders.js';
 import { view, shopName, title, nl2p, crumbs, fitsOf, notFound } from './views.js';
 
@@ -92,7 +92,8 @@ function bindPromo(root, redraw) {
     if (!code) return;
     const h = await promoHash(code);
     const pr = (cat.data.promos || []).find((x) => x.hash === h);
-    if (!pr || (pr.expiresAt && pr.expiresAt < Date.now())) return toast('Code promo invalide ou expiré', { type: 'err' });
+    const no = pr ? promoBlock(pr) : 'Code promo invalide ou expiré';
+    if (no) return toast(no, { type: 'err' });
     writeLS('bv_promo', { ...pr, code });
     toast('Code promo appliqué');
     redraw();
@@ -131,6 +132,7 @@ export function checkout() {
       <label class="field" id="addrField"><span>Adresse <em>(facultatif)</em></span><input name="address" maxlength="300" autocomplete="street-address" placeholder="Quartier, rue, repère…" value="${esc(saved.address || '')}"><small>Vous pouvez aussi nous la donner au téléphone.</small></label>
       <button type="button" class="link add-opt" data-opt="notes" ${saved.notes ? 'hidden' : ''}>+ Ajouter une note pour le livreur</button>
       <label class="field" data-optf="notes" ${saved.notes ? '' : 'hidden'}><span>Note pour le livreur <em>(facultatif)</em></span><textarea name="notes" rows="2" placeholder="Ex : appeler avant de passer, disponible l'après-midi…">${esc(saved.notes || '')}</textarea></label>
+      <label class="hp" aria-hidden="true">Ne pas remplir<input name="site_web" tabindex="-1" autocomplete="off"></label>
       <label class="check"><input type="checkbox" name="remember" ${saved.fullName || saved.firstName ? 'checked' : ''}><span>Mémoriser mes informations sur cet appareil</span></label>
       <div class="pay-box">${I.cash}<div><b>Paiement à la livraison</b><small>Vous payez en espèces au livreur à la réception de votre colis.</small>${cat.settings.openParcel ? '<small>Vous pouvez l\'ouvrir et vérifier vos articles avant de payer.</small>' : ''}</div></div>
     </form>
@@ -187,7 +189,7 @@ export function checkout() {
   });
   form.addEventListener('input', (e) => {
     clearErr(e.target);
-    const { remember, dtype, ...d } = Object.fromEntries(new FormData(form));
+    const { remember, dtype, site_web, ...d } = Object.fromEntries(new FormData(form));
     try { sessionStorage.setItem('bv_draft', JSON.stringify({ ...d, commune: d.commune || wantCommune, type: state.type })); } catch {}
   });
   // L'erreur s'écrit sous le champ concerné, avec ce qu'il faut faire
@@ -227,10 +229,23 @@ export function checkout() {
     $('#placeBtn').insertAdjacentHTML('afterend', `<div class="co-fail" id="coFail" role="status"><b>Ça ne passe toujours pas ?</b><p>Envoyez-nous la même commande par WhatsApp, elle est déjà rédigée.</p><a class="btn btn-ghost btn-block" target="_blank" rel="noopener" href="${esc(waLink(text))}">${I.whatsapp} Envoyer par WhatsApp</a></div>`);
   };
 
+  /** Même commande déjà passée, ou trop de commandes d'un coup : on demande avant d'envoyer. Un colis en double se paie, à l'aller comme au retour. */
+  let sure = false;
+  const already = (key) => {
+    $('#coDup')?.remove();
+    const mine = customer.orders(), same = mine.find((o) => o.key === key && Date.now() - o.at < 864e5), many = mine.filter((o) => Date.now() - o.at < 36e5).length >= 4;
+    if (sure || (!same && !many)) return false;
+    $('#placeBtn').insertAdjacentHTML('afterend', `<div class="co-fail" id="coDup" role="alert"><b>${same ? 'Vous avez déjà passé cette commande' : 'Vous avez déjà passé plusieurs commandes'}</b><p>${same ? 'Elle est bien arrivée chez nous, inutile de la renvoyer.' : 'Elles sont bien arrivées chez nous. Nous vous appelons pour les confirmer.'}</p><a class="btn btn-dark btn-block" href="#/suivi${same ? '/' + encodeURIComponent(same.id) : ''}">Voir ma commande</a><button type="button" class="link mt" id="coSure">Commander quand même</button></div>`);
+    $('#coSure').onclick = () => { sure = true; $('#coDup').remove(); submit(); };
+    $('#coDup').scrollIntoView({ block: 'center' });
+    return true;
+  };
+
   let busy = false;
   async function submit() {
     if (busy) return;
     const d = Object.fromEntries(new FormData(form));
+    if (d.site_web) { form.site_web.value = ''; return toast("La commande n'est pas partie. Réessayez.", { type: 'err' }); } // champ invisible : seul un robot le remplit
     const errs = [];
     const need = ['fullName', 'phone', 'wilaya', 'commune'];
     $$('.field input,.field select', form).forEach(clearErr);
@@ -245,6 +260,8 @@ export function checkout() {
       return toast('Vérifiez les champs signalés en rouge', { type: 'err' });
     }
     const lines = cartLines().filter((l) => !l.out);
+    const key = lines.map((l) => `${l.p.id}|${l.size}|${l.color}|${l.qty}`).sort().join(',');
+    if (already(key)) return;
     const promo = getPromo();
     const t = totals({ lines, wilaya: Number(d.wilaya), type: state.type, promo });
     const order = {
@@ -283,7 +300,8 @@ export function checkout() {
     try {
       if (d.remember) customer.set({ fullName: d.fullName, phone: d.phone, phone2: d.phone2, wilaya: d.wilaya, commune: d.commune, address: d.address, type: state.type });
       else customer.set({});
-      customer.addOrder({ id: order.id, total: order.total, at: Date.now(), phone: order.customer.phone });
+      customer.addOrder({ id: order.id, total: order.total, at: Date.now(), phone: order.customer.phone, key });
+      if (order.promoCode) writeLS('bv_promos_used', [...new Set([...readLS('bv_promos_used', []), promo.hash])]);
       sessionStorage.setItem('bv_last_order', JSON.stringify(order));
       sessionStorage.removeItem('bv_draft'); delLS('bv_pending');
     } catch (err) { console.warn(err); }
@@ -384,7 +402,9 @@ export function track(ctx) {
       ${!bad && PARCEL[o.parcel?.state] ? `<p class="track-now">${I.truck}<span><b>${PARCEL[o.parcel.state]}</b>${o.parcel.at ? `<small>${fmtDate(o.parcel.at)}</small>` : ''}</span></p>` : ''}
       <div class="mini-lines">${o.items.map((i) => `<div class="mini"><span><b>${i.qty} × ${esc(cat.byId.get(i.productId)?.name || i.name)}</b><small>${[i.color, i.size].filter(Boolean).map(esc).join(' · ')}</small></span><em>${fmt(i.price * i.qty)}</em></div>`).join('')}</div>
       <div class="row total"><span>Total</span><b>${fmt(o.total)}</b></div>
-      ${o.status === 'livree' ? `<a class="btn btn-dark btn-block mt" href="#/avis/${encodeURIComponent(o.id)}">${I.star} Donner mon avis</a>` : ''}</div>`;
+      ${o.deposit > 0 ? `<div class="row"><span>Acompte reçu</span><b>-${fmt(o.deposit)}</b></div><div class="row"><span>Reste à payer au livreur</span><b>${fmt(Math.max(0, o.total - o.deposit))}</b></div>` : ''}
+      ${o.swap?.state === 'wait' && !bad ? `<p class="track-now">${I.truck}<span><b>Échange : préparez l'article à rendre</b><small>Le livreur le reprend en vous remettant le nouveau.</small></span></p>` : ''}
+      ${o.status === 'livree' && !o.swap ? `<a class="btn btn-dark btn-block mt" href="#/avis/${encodeURIComponent(o.id)}">${I.star} Donner mon avis</a>` : ''}</div>`;
   });
   if (code && f.phone.value) f.requestSubmit();
 }

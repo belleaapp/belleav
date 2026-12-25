@@ -927,3 +927,4 @@ body:not(.ready) .footer { visibility: hidden; }
   *, *::before, *::after { animation-duration: .01ms !important; transition: none !important; scroll-behavior: auto !important; }
 }
 .co-fail { margin-top: 12px; padding: 14px 16px; border-radius: 14px; background: var(--soft); text-align: center; } .co-fail p { margin: 4px 0 10px; font-size: 14px; color: var(--ink-2); }
+.hp { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
